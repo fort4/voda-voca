@@ -35,7 +35,7 @@ function setup(total = 23) {
   return { list, events, calls: server.calls };
 }
 
-test("복습함은 10개씩 보인다", () => {
+test("복습함은 고른 적이 없으면 10개씩 보인다", () => {
   assert.equal(REVIEW_PAGE_SIZE, 10);
 });
 
@@ -139,11 +139,10 @@ test("화면을 떠난 뒤 도착한 응답과 실패는 알리지 않는다", a
   }
 });
 
-test("복습함 화면은 10개씩 받고 더 보기 대신 이전·다음을 둔다", () => {
+test("복습함 화면은 쪽 단위로 받고 더 보기 대신 이전·다음을 둔다", () => {
   const view = read("js/views/review-view.js");
-  assert.match(view, /createPagedList\(/);
+  assert.match(view, /createPagedGroup\(/);
   assert.match(view, /pagerModel\(/);
-  assert.match(view, /size: REVIEW_PAGE_SIZE/);
   assert.doesNotMatch(view, /더 보기|PAGE_SIZE = 20/);
   assert.match(view, /icon\("chevron-left"/);
   assert.match(view, /icon\("chevron-right"/);

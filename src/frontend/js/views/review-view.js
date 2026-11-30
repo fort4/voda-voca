@@ -1,12 +1,12 @@
 /*
- * 2026-11-05 - voda-voca - 복습함 화면: 북마크·오답 단어 목록(탭, 10개씩 쪽 넘기기)과 복습 전용 세션 시작
+ * 2026-11-05 - voda-voca - 복습함 화면: 북마크·오답 단어 목록(탭, 5·10·20개씩 쪽 넘기기)과 복습 전용 세션 시작
  * 파일 위치: src/frontend/js/views/review-view.js
  */
 
 import { api } from "../core/api.js";
 import { appendNodes, button, clear, h, icon, refreshIcons } from "../core/dom.js";
 import { loadMode, saveMode } from "../core/home-model.js";
-import { REVIEW_PAGE_SIZE, createPagedList, pagerModel } from "../core/paged-list.js";
+import { REVIEW_PAGE_SIZES, createPagedGroup, loadPageSize, pagerModel, savePageSize, showPageSizeChoice } from "../core/paged-list.js";
 import { bookmarkRow, dueSource, initialReviewTab, reviewSources } from "../core/review-model.js";
 import { toast } from "../core/toast.js";
 import { cardHeading, iconBadge } from "./components/card-heading.js";
@@ -21,11 +21,14 @@ const TABS = [
   { id: "wrong", label: "틀린 단어", path: "/study/wrong-words", iconName: "rotate-ccw", tone: "tone-wrong" },
 ];
 
+const PAGE_SIZE_SELECT_ID = "review-page-size";
+
 /** 두 목록의 첫 페이지와 오늘 복습 개수를 함께 읽는다. 총 개수가 곧 시작 가능 여부의 기준이다. 통계 실패는 카드만 "불러오는 중"으로 둔다. */
 async function loadFirstPages() {
-  const [bookmarks, wrong] = await Promise.all(TABS.map((tab) => api(tab.path, { query: { page: 1, size: REVIEW_PAGE_SIZE } })));
+  const size = loadPageSize(globalThis.localStorage);
+  const [bookmarks, wrong] = await Promise.all(TABS.map((tab) => api(tab.path, { query: { page: 1, size } })));
   const stats = await api("/study/stats").catch(() => null);
-  return { bookmarks, wrong, dueCount: stats ? stats.due_review_count : null };
+  return { bookmarks, wrong, size, dueCount: stats ? stats.due_review_count : null };
 }
 
 /**
@@ -50,18 +53,15 @@ class ReviewPanel {
     this.ctx = ctx;
     this.active = initialReviewTab(ctx.query);
     this.mode = loadMode(globalThis.localStorage);
-    // 탭마다 보던 쪽을 따로 기억한다
-    this.lists = Object.fromEntries(
-      TABS.map((tab) => [
-        tab.id,
-        createPagedList({
-          first: pages[tab.id],
-          fetchPage: (page) => api(tab.path, { query: { page, size: REVIEW_PAGE_SIZE } }),
-          onChange: (change) => this.onListChange(tab.id, change),
-          onError: (error) => toast(error?.detail ?? "목록을 불러오지 못했어요.", "error"),
-        }),
-      ]),
-    );
+    // 탭마다 보던 쪽을 따로 기억하고, 한 쪽의 단어 수는 함께 쓴다
+    this.lists = createPagedGroup({
+      first: { bookmarks: pages.bookmarks, wrong: pages.wrong },
+      size: pages.size,
+      fetchPage: (id, page, size) => api(TABS.find((tab) => tab.id === id).path, { query: { page, size } }),
+      onChange: (id, change) => this.onListChange(id, change),
+      onResize: () => this.onResize(),
+      onError: (error) => toast(error?.detail ?? "목록을 불러오지 못했어요.", "error"),
+    });
     this.dueCount = pages.dueCount;
     this.body = h("div", { class: "space-y-4" });
     this.element = h("div", { class: "stack pb-4" }, h("h1", { class: "text-title tracking-tight text-zinc-900" }, "복습함"), this.body);
@@ -74,24 +74,53 @@ class ReviewPanel {
   }
 
   paint() {
+    const sizeHadFocus = Boolean(this.sizeSelect) && document.activeElement === this.sizeSelect;
     clear(this.body);
-    const sources = reviewSources({ bookmarkCount: this.lists.bookmarks.state.total, wrongCount: this.lists.wrong.state.total });
+    const sources = reviewSources({ bookmarkCount: this.lists.state("bookmarks").total, wrongCount: this.lists.state("wrong").total });
     const source = sources.find((s) => s.id === this.active);
     const { iconName, tone } = TABS.find((t) => t.id === this.active);
     this.listElement = h("div", { class: `scroll-mt-20 space-y-2 ${tone}` });
-    this.pager = pagerModel(this.lists[this.active].state).show ? this.createPager() : null;
+    this.pager = pagerModel(this.pagerState()).show ? this.createPager() : null;
+    const sizeChoice = showPageSizeChoice(this.lists.state(this.active).total) ? this.createSizeChoice() : null;
+    this.sizeSelect = sizeChoice?.select ?? null;
     this.paintList();
-    // 한 쪽에 다 들어가면 쪽 넘기기 자리는 null 이다. 네이티브 append 는 null 을 "null" 글자로 그리므로 appendNodes 로 거른다.
+    // 개수 고르기가 필요 없거나 한 쪽에 다 들어가면 그 자리는 null 이다. 네이티브 append 는 null 을 "null" 글자로 그리므로 appendNodes 로 거른다.
     appendNodes(
       this.body,
       renderModeToggle({ value: this.mode, onChange: (next) => this.setMode(next) }),
       this.dueCard(),
       h("div", { class: "segmented grid-cols-2", role: "tablist" }, TABS.map((tab) => this.tab(tab, sources))),
       h("section", { class: `card ${tone} space-y-3` }, h("div", { class: "flex items-center gap-3" }, iconBadge(iconName), h("p", { class: "min-w-0 text-sm text-zinc-700" }, source.message)), button({ variant: "primary", full: true, disabled: !source.ready, onClick: () => openSession(this.ctx.navigate, this.mode, this.active) }, icon("play", "h-5 w-5"), "복습 시작")),
+      sizeChoice?.element ?? null,
       this.listElement,
       this.pager?.element ?? null,
     );
+    // 다시 그려도 드롭다운을 쓰던 키보드 사용자가 위치를 잃지 않게 한다
+    if (sizeHadFocus) this.sizeSelect?.focus({ preventScroll: true });
     refreshIcons();
+  }
+
+  /** 보고 있는 탭의 쪽 상태. 개수를 바꾸는 중이면 새 개수가 반영되기 전의 값이다. */
+  pagerState() {
+    return { ...this.lists.state(this.active), size: this.lists.size };
+  }
+
+  /** 목록 위의 "한 쪽에" 드롭다운. 받는 중에는 방금 고른 값을 보여 준다. */
+  createSizeChoice() {
+    const selected = this.lists.pendingSize ?? this.lists.size;
+    const select = h(
+      "select",
+      { id: PAGE_SIZE_SELECT_ID, class: "min-h-[44px] rounded-xl border border-zinc-300 bg-[var(--control)] px-3 text-base text-zinc-900 shadow-sm focus:border-indigo-500 focus:outline-none focus:ring-4 focus:ring-indigo-500/15", onchange: (event) => this.lists.setSize(Number(event.target.value)) },
+      REVIEW_PAGE_SIZES.map((size) => h("option", { value: size, selected: size === selected }, `${size}개`)),
+    );
+    const element = h("div", { class: "flex items-center justify-end gap-2" }, h("label", { for: PAGE_SIZE_SELECT_ID, class: "text-sm font-medium text-zinc-700" }, "한 쪽에"), select);
+    return { element, select };
+  }
+
+  /** 개수 바꾸기가 시작되거나 끝났다. 실패하면 저장값은 이전 개수 그대로다. */
+  onResize() {
+    savePageSize(globalThis.localStorage, this.lists.size);
+    this.paint();
   }
 
   /** 오늘 복습(SRS) 카드: 복습 예정 시각이 도래한 단어로 바로 세션을 시작한다. */
@@ -112,9 +141,10 @@ class ReviewPanel {
 
   /** 이전·다음 줄. 버튼은 다시 만들지 않고 상태만 바꿔 키보드 포커스를 지킨다. */
   createPager() {
-    const list = this.lists[this.active];
-    const prev = button({ variant: "secondary", onClick: () => list.goTo(list.state.page - 1) }, icon("chevron-left", "h-4 w-4"), "이전");
-    const next = button({ variant: "secondary", onClick: () => list.goTo(list.state.page + 1) }, "다음", icon("chevron-right", "h-4 w-4"));
+    const id = this.active;
+    const move = (step) => this.lists.goTo(id, this.lists.state(id).page + step);
+    const prev = button({ variant: "secondary", onClick: () => move(-1) }, icon("chevron-left", "h-4 w-4"), "이전");
+    const next = button({ variant: "secondary", onClick: () => move(1) }, "다음", icon("chevron-right", "h-4 w-4"));
     const label = h("p", { class: "text-sm font-semibold text-zinc-700", "aria-live": "polite" });
     const element = h("nav", { class: "flex items-center justify-between gap-3", "aria-label": `${TABS.find((t) => t.id === this.active).label} 목록 쪽 넘기기` }, prev, label, next);
     return { element, prev, next, label };
@@ -128,11 +158,11 @@ class ReviewPanel {
 
   /** 보고 있는 탭의 목록과 쪽 상태만 다시 그린다. */
   paintList() {
-    const { items, busy } = this.lists[this.active].state;
+    const { items, busy } = this.lists.state(this.active);
     this.listElement.setAttribute("aria-busy", String(busy));
     this.listElement.replaceChildren(...(items.length === 0 ? [this.emptyCard()] : items.map((item) => this.row(bookmarkRow(item)))));
     if (!this.pager) return;
-    const model = pagerModel(this.lists[this.active].state);
+    const model = pagerModel(this.pagerState());
     // disabled 는 포커스를 잃게 하므로 aria-disabled 로 잠근다. 잠긴 동안의 누름은 목록 상태 관리가 무시한다.
     this.pager.prev.setAttribute("aria-disabled", String(model.prevDisabled));
     this.pager.next.setAttribute("aria-disabled", String(model.nextDisabled));
@@ -149,6 +179,6 @@ class ReviewPanel {
   }
 
   dispose() {
-    Object.values(this.lists).forEach((list) => list.dispose());
+    this.lists.dispose();
   }
 }
