@@ -70,6 +70,7 @@ test("라우팅: 비로그인 사용자가 #/ 로 접속하면 로그인 화면�
     home: () => calls.push("home"),
     login: () => calls.push("login"),
     signup: () => calls.push("signup"),
+    reset: () => calls.push("reset"),
     explore: () => calls.push("explore"),
     session: () => calls.push("session"),
     review: () => calls.push("review"),

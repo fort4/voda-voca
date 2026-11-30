@@ -9,7 +9,7 @@ import assert from "node:assert/strict";
 import { matchRoute } from "../js/core/router.js";
 import { buildRoutes } from "../js/routes.js";
 
-const NAMES = ["login", "signup", "home", "explore", "session", "review", "stats", "ranking", "mypage"];
+const NAMES = ["login", "signup", "reset", "home", "explore", "session", "review", "stats", "ranking", "mypage"];
 const views = Object.fromEntries(NAMES.map((name) => [name, () => name]));
 const routes = buildRoutes(views);
 
@@ -28,9 +28,10 @@ test("학습 중심 라우트가 모두 등록되어 있고 로그인이 필요�
   assert.deepEqual(hit("/mypage"), { view: "mypage", access: "user" });
 });
 
-test("로그인·가입은 비로그인 전용이다", () => {
+test("로그인·가입·비밀번호 찾기는 비로그인 전용이다", () => {
   assert.deepEqual(hit("/login"), { view: "login", access: "guest" });
   assert.deepEqual(hit("/signup"), { view: "signup", access: "guest" });
+  assert.deepEqual(hit("/reset-password"), { view: "reset", access: "guest" });
 });
 
 test("폐기된 관리형 라우트는 더 이상 연결되지 않는다", () => {

@@ -88,4 +88,4 @@ async def test_signup_reraises_unexpected_integrity_error() -> None:
             pass
 
     with pytest.raises(IntegrityError):
-        await signup(_FakeDB(), "password-1", "닉네임")  # type: ignore[arg-type]
+        await signup(_FakeDB(), "password-1", "닉네임", "birth_city", "서울")  # type: ignore[arg-type]

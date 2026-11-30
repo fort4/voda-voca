@@ -3,6 +3,7 @@
  * 파일 위치: src/frontend/js/core/availability.js
  */
 
+import { validateSecurityAnswer, validateSecurityQuestion } from "./security-question.js";
 import { passwordConfirmState, validateNickname, validatePassword } from "./validate.js";
 
 /**
@@ -96,7 +97,7 @@ export function checkResultText(state) {
 /**
  * 가입하기 버튼을 켤 수 있는지 판정한다. 값 자체의 오류를 먼저 알리고, 그다음 확인 여부를 본다.
  * 서버는 확인 여부와 무관하게 가입 때 중복을 다시 검사한다.
- * @param {{nickname: string, password: string, confirm: string}} values
+ * @param {{nickname: string, password: string, confirm: string, question: string|null, answer: string}} values
  * @param {{nicknameState: Availability}} states
  * @returns {{ok: boolean, reason: string|null}}
  */
@@ -105,6 +106,8 @@ export function canSubmitSignup(values, { nicknameState }) {
     validateNickname(values.nickname) ??
     validatePassword(values.password) ??
     (passwordConfirmState(values.password, values.confirm).kind === "match" ? null : "비밀번호가 일치하지 않습니다.") ??
+    validateSecurityQuestion(values.question) ??
+    validateSecurityAnswer(values.answer) ??
     (isConfirmed(nicknameState, values.nickname) ? null : "닉네임 중복 확인을 해 주세요.");
   return { ok: reason === null, reason };
 }

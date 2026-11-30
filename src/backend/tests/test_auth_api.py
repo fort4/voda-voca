@@ -74,12 +74,12 @@ async def count_rows(model, *where) -> int:
 
 
 @pytest.mark.asyncio
-async def test_signup_takes_nickname_password_and_confirmation_only(client: httpx.AsyncClient) -> None:
+async def test_signup_takes_no_email(client: httpx.AsyncClient) -> None:
     nickname = unique_nickname()
     response = await client.post("/api/auth/signup", json=signup_payload(f"  {nickname}  "))
     assert response.status_code == 201
     body = response.json()
-    assert set(body) == {"id", "nickname", "created_at"}, "이메일 필드가 없어야 한다 (사용자 결정: 닉네임·비밀번호만)"
+    assert set(body) == {"id", "nickname", "security_question", "created_at"}, "이메일 필드가 없어야 한다 (사용자 결정)"
     assert body["nickname"] == nickname
     assert body["created_at"].endswith("Z")
     assert "password" not in body and "password_hash" not in body

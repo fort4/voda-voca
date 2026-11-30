@@ -57,6 +57,7 @@ test("isTabbarVisible: 로그인하지 않았으면 숨긴다", () => {
 test("isTabbarVisible: 로그인·가입 화면에서는 숨긴다", () => {
   assert.equal(isTabbarVisible("/login", USER), false);
   assert.equal(isTabbarVisible("/signup", USER), false);
+  assert.equal(isTabbarVisible("/reset-password", USER), false);
 });
 
 test("isTabbarVisible: 학습 세션 중에는 숨긴다 (한 문항에만 집중)", () => {

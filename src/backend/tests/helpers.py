@@ -14,6 +14,8 @@ from backend.models import StudyLog, SystemVocabulary, SystemWord, User
 PASSWORD = "correct-horse-1"
 
 TEST_NICKNAME_PREFIX = "tvoda-"
+SECURITY_QUESTION = "birth_city"
+SECURITY_ANSWER = "서울"
 
 
 def unique_nickname() -> str:
@@ -22,8 +24,14 @@ def unique_nickname() -> str:
 
 
 def signup_payload(nickname: str, password: str = PASSWORD) -> dict[str, str]:
-    """가입 요청 본문 (REQ-158): 닉네임, 비밀번호, 비밀번호 확인."""
-    return {"nickname": nickname, "password": password, "password_confirm": password}
+    """가입 요청 본문 (REQ-158, REQ-175): 닉네임, 비밀번호, 비밀번호 확인, 비밀번호 찾기 질문과 답."""
+    return {
+        "nickname": nickname,
+        "password": password,
+        "password_confirm": password,
+        "security_question": SECURITY_QUESTION,
+        "security_answer": SECURITY_ANSWER,
+    }
 
 
 def login_payload(nickname: str, password: str = PASSWORD) -> dict[str, str]:

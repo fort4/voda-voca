@@ -1,4 +1,4 @@
-# 2026-11-02 - voda-voca - users 테이블 모델: 닉네임 고유 키 기반 계정 (REQ-001~003, REQ-110, 회원 체계 단순화)
+# 2026-11-02 - voda-voca - users 테이블 모델: 닉네임 고유 키 기반 계정, 비밀번호 찾기 질문 (REQ-001~003, REQ-110, REQ-175, 회원 체계 단순화)
 # 파일 위치: src/backend/models/user.py
 
 from datetime import datetime
@@ -24,6 +24,9 @@ class User(Base):
     # bcrypt 해시 문자열 (ADR-002). 평문은 저장하지 않는다.
     password_hash: Mapped[str] = mapped_column(String(255), nullable=False)
     nickname: Mapped[str] = mapped_column(String(50, collation=NOCASE), nullable=False)
+    # 비밀번호 찾기 (REQ-175): 고른 질문의 코드와, 정규화한 답의 bcrypt 해시. 이 기능 전에 가입한 계정은 둘 다 NULL 이다.
+    security_question: Mapped[str | None] = mapped_column(String(20), nullable=True)
+    security_answer_hash: Mapped[str | None] = mapped_column(String(255), nullable=True)
     # 사용자가 지금 집중해서 학습하는 표준 단어장. 단어장이 지워지면 NULL 로 돌아간다.
     active_vocabulary_id: Mapped[int | None] = mapped_column(
         Integer,

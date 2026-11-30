@@ -1,4 +1,4 @@
-# 2026-11-26 - voda-voca - 인증 라우터: 가입, 닉네임 중복 확인, 로그인(세션 쿠키, 무차별 대입 방어 REQ-121), 로그아웃, 내 정보, 비밀번호 변경, 회원 탈퇴 (REQ-001, REQ-002, REQ-158, REQ-159, REQ-164)
+# 2026-11-26 - voda-voca - 인증 라우터: 가입, 닉네임 중복 확인, 로그인(세션 쿠키, 무차별 대입 방어 REQ-121), 로그아웃, 내 정보, 비밀번호 변경·찾기, 회원 탈퇴 (REQ-001, REQ-002, REQ-158, REQ-159, REQ-164, REQ-175)
 # 파일 위치: src/backend/routers/auth.py
 
 from typing import Annotated
@@ -9,13 +9,20 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from backend.core.config import get_settings
 from backend.core.deps import SESSION_COOKIE_NAME, get_current_user
-from backend.core.rate_limit import availability_rate_limiter, login_rate_limiter, password_change_rate_limiter
+from backend.core.rate_limit import (
+    availability_rate_limiter,
+    login_rate_limiter,
+    password_change_rate_limiter,
+    password_recovery_rate_limiter,
+)
 from backend.db.session import get_db_session
 from backend.models import User
 from backend.schemas.auth import (
     AvailabilityOut,
     LoginRequest,
     PasswordChangeRequest,
+    PasswordResetRequest,
+    SecurityQuestionRequest,
     SignupRequest,
     UserOut,
     check_nickname_rule,
@@ -33,6 +40,10 @@ ERROR_CODE_HEADER = "X-Error-Code"
 NICKNAME_TAKEN = "NICKNAME_TAKEN"
 CURRENT_PASSWORD_MISMATCH = "CURRENT_PASSWORD_MISMATCH"
 PASSWORD_CHANGE_RATE_LIMITED_DETAIL = "비밀번호 변경 시도가 너무 많습니다. 잠시 후 다시 시도해 주세요."
+SECURITY_QUESTION_RATE_LIMITED_DETAIL = "비밀번호 확인 시도가 너무 많습니다. 잠시 후 다시 시도해 주세요."
+RECOVERY_MISMATCH = "RECOVERY_MISMATCH"
+RECOVERY_MISMATCH_DETAIL = "닉네임, 질문, 답 중에서 맞지 않는 것이 있습니다."
+RECOVERY_RATE_LIMITED_DETAIL = "비밀번호 찾기 시도가 너무 많습니다. 잠시 후 다시 시도해 주세요."
 
 
 def _client_ip(request: Request) -> str:
@@ -74,7 +85,9 @@ async def signup(
     db: AsyncSession = Depends(get_db_session),
 ) -> User:
     try:
-        return await auth_service.signup(db, body.password, body.nickname)
+        return await auth_service.signup(
+            db, body.password, body.nickname, body.security_question, body.security_answer
+        )
     except auth_service.NicknameAlreadyExistsError as exc:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
@@ -153,6 +166,83 @@ async def me(user: User = Depends(get_current_user)) -> User:
     return user
 
 
+def _count_password_check(user_id: int, detail: str) -> str:
+    """현재 비밀번호를 확인하는 요청을 계정별로 센다. 한도를 넘으면 429. 성공하면 호출자가 돌려받은 키를 지운다.
+
+    확인 전에 먼저 센다. 판정과 기록 사이에 await 가 없어 동시에 보낸 요청도 한도를 넘지 못한다.
+    """
+    key = f"pw:{user_id}"
+    retry_after = password_change_rate_limiter.retry_after([key])
+    if retry_after is not None:
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail=detail,
+            headers={"Retry-After": str(retry_after)},
+        )
+    password_change_rate_limiter.record_failure([key])
+    return key
+
+
+def _current_password_mismatch() -> HTTPException:
+    """401 은 화면이 세션 만료로 처리하므로 400 이다."""
+    return HTTPException(
+        status_code=status.HTTP_400_BAD_REQUEST,
+        detail="현재 비밀번호가 올바르지 않습니다.",
+        headers={ERROR_CODE_HEADER: CURRENT_PASSWORD_MISMATCH},
+    )
+
+
+@router.post("/password-reset", status_code=status.HTTP_204_NO_CONTENT)
+async def reset_password(
+    body: PasswordResetRequest,
+    request: Request,
+    db: AsyncSession = Depends(get_db_session),
+) -> None:
+    """비밀번호 찾기 (REQ-175). 로그인 없이 부른다. 성공해도 로그인시키지 않는다.
+
+    15분 내 5회 실패한 IP 또는 닉네임은 429 다. 확인 전에 먼저 센다 (동시 요청도 한도를 넘지 못한다).
+    """
+    ip_key, account_key = _login_keys(request, body.nickname)
+    retry_after = password_recovery_rate_limiter.retry_after([ip_key, account_key])
+    if retry_after is not None:
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail=RECOVERY_RATE_LIMITED_DETAIL,
+            headers={"Retry-After": str(retry_after)},
+        )
+    password_recovery_rate_limiter.record_failure([ip_key, account_key])
+    try:
+        await auth_service.reset_password(
+            db, body.nickname, body.security_question, body.security_answer, body.new_password
+        )
+    except auth_service.RecoveryMismatchError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=RECOVERY_MISMATCH_DETAIL,
+            headers={ERROR_CODE_HEADER: RECOVERY_MISMATCH},
+        ) from exc
+    password_recovery_rate_limiter.forgive(ip_key)  # 이번 시도만 빼고, 같은 IP 의 다른 실패는 남긴다
+    password_recovery_rate_limiter.reset(account_key)
+    login_rate_limiter.reset(account_key)  # 새 비밀번호로 바로 로그인할 수 있게 한다
+
+
+@router.put("/me/security-question", status_code=status.HTTP_204_NO_CONTENT)
+async def set_my_security_question(
+    body: SecurityQuestionRequest,
+    user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db_session),
+) -> None:
+    """비밀번호 찾기 질문 등록·변경 (REQ-175). 현재 비밀번호 확인의 시도 제한은 비밀번호 변경과 함께 센다."""
+    key = _count_password_check(user.id, SECURITY_QUESTION_RATE_LIMITED_DETAIL)
+    try:
+        await auth_service.set_security_question(
+            db, user, body.current_password, body.security_question, body.security_answer
+        )
+    except auth_service.InvalidCredentialsError as exc:
+        raise _current_password_mismatch() from exc
+    password_change_rate_limiter.reset(key)
+
+
 @router.put("/me/password", status_code=status.HTTP_204_NO_CONTENT)
 async def change_my_password(
     body: PasswordChangeRequest,
@@ -164,26 +254,13 @@ async def change_my_password(
 
     현재 비밀번호가 틀리면 401 이 아니라 400 이다 (401 은 화면이 세션 만료로 처리한다).
     """
-    key = f"pw:{user.id}"
-    retry_after = password_change_rate_limiter.retry_after([key])
-    if retry_after is not None:
-        raise HTTPException(
-            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
-            detail=PASSWORD_CHANGE_RATE_LIMITED_DETAIL,
-            headers={"Retry-After": str(retry_after)},
-        )
-    # 확인 전에 먼저 센다. 판정과 기록 사이에 await 가 없어 동시에 보낸 요청도 한도를 넘지 못한다. 성공하면 지운다.
-    password_change_rate_limiter.record_failure([key])
+    key = _count_password_check(user.id, PASSWORD_CHANGE_RATE_LIMITED_DETAIL)
     try:
         await auth_service.change_password(
             db, user, body.current_password, body.new_password, request.cookies[SESSION_COOKIE_NAME]
         )
     except auth_service.InvalidCredentialsError as exc:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="현재 비밀번호가 올바르지 않습니다.",
-            headers={ERROR_CODE_HEADER: CURRENT_PASSWORD_MISMATCH},
-        ) from exc
+        raise _current_password_mismatch() from exc
     password_change_rate_limiter.reset(key)
 
 

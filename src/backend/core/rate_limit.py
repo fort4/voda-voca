@@ -1,4 +1,4 @@
-# 2026-11-02 - voda-voca - 로그인 무차별 대입 방어: IP·계정 기준 1분 5회 실패 시 차단, 인메모리 슬라이딩 윈도우 (REQ-121)
+# 2026-11-02 - voda-voca - 로그인 무차별 대입 방어: IP·계정 기준 1분 5회 실패 시 차단, 인메모리 슬라이딩 윈도우 (REQ-121), 비밀번호 찾기는 15분 5회 (REQ-175)
 # 파일 위치: src/backend/core/rate_limit.py
 
 import math
@@ -25,7 +25,7 @@ class LoginRateLimiter:
         max_failures: int = MAX_FAILURES,
         clock: Callable[[], float] = time.monotonic,
     ) -> None:
-        self._window = window_seconds
+        self.window_seconds = window_seconds
         self._max = max_failures
         self._clock = clock
         self._failures: dict[str, deque[float]] = {}
@@ -35,7 +35,7 @@ class LoginRateLimiter:
         recent = self._failures.get(key)
         if recent is None:
             return deque()
-        while recent and now - recent[0] >= self._window:
+        while recent and now - recent[0] >= self.window_seconds:
             recent.popleft()
         if not recent:
             del self._failures[key]
@@ -48,7 +48,7 @@ class LoginRateLimiter:
         for key in keys:
             recent = self._recent(key, now)
             if len(recent) >= self._max:
-                waits.append(recent[0] + self._window - now)
+                waits.append(recent[0] + self.window_seconds - now)
         if not waits:
             return None
         return max(1, math.ceil(max(waits)))
@@ -58,6 +58,14 @@ class LoginRateLimiter:
         for key in keys:
             self._recent(key, now)  # 오래된 기록을 먼저 버린다
             self._failures.setdefault(key, deque()).append(now)
+
+    def forgive(self, key: str) -> None:
+        """가장 최근 기록 하나를 지운다. 확인 전에 먼저 센 시도가 성공했을 때, 같은 키의 다른 실패는 남긴다."""
+        recent = self._failures.get(key)
+        if recent:
+            recent.pop()
+            if not recent:
+                del self._failures[key]
 
     def reset(self, key: str) -> None:
         """성공한 로그인의 계정 키 실패 기록을 지운다."""
@@ -77,3 +85,7 @@ availability_rate_limiter = LoginRateLimiter(max_failures=AVAILABILITY_MAX_CALLS
 
 # 비밀번호 변경의 현재 비밀번호 대입 방어 (REQ-164). 계정별로 1분 5회. 로그인 제한과 따로 집계한다.
 password_change_rate_limiter = LoginRateLimiter()
+
+# 비밀번호 찾기의 답 대입 방어 (REQ-175). IP·닉네임 기준 15분 5회. 답은 추측하기 쉬워 로그인보다 길게 막는다.
+PASSWORD_RECOVERY_WINDOW_SECONDS = 15 * 60
+password_recovery_rate_limiter = LoginRateLimiter(window_seconds=PASSWORD_RECOVERY_WINDOW_SECONDS)

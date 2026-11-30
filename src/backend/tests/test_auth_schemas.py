@@ -1,6 +1,8 @@
 # 2026-11-26 - voda-voca - 인증 스키마 단위 테스트: 닉네임 2~30자, 비밀번호 8자·72바이트·확인, 로그인 입력 완화 (REQ-158)
 # 파일 위치: src/backend/tests/test_auth_schemas.py
 
+import unicodedata
+
 import pytest
 from pydantic import ValidationError
 
@@ -15,6 +17,8 @@ def _signup(**overrides: object) -> dict[str, object]:
         "nickname": "학습자",
         "password": "longenough1",
         "password_confirm": "longenough1",
+        "security_question": "birth_city",
+        "security_answer": "서울",
     }
     data.update(overrides)
     if "password" in overrides and "password_confirm" not in overrides:
@@ -121,5 +125,36 @@ def test_login_request_is_permissive_so_unknown_nicknames_get_401() -> None:
         LoginRequest(nickname="a", password="")
 
 
-def test_user_out_exposes_nickname_but_not_password_hash() -> None:
-    assert set(UserOut.model_fields) == {"id", "nickname", "created_at"}
+def test_user_out_exposes_nickname_but_no_hashes() -> None:
+    assert set(UserOut.model_fields) == {"id", "nickname", "security_question", "created_at"}
+
+
+@pytest.mark.parametrize(
+    ("raw", "normalized"),
+    [("  New York ", "newyork"), ("서 울", "서울"), ("Straße", "strasse")],
+)
+def test_security_answer_is_normalized_before_hashing(raw: str, normalized: str) -> None:
+    assert SignupRequest(**_signup(security_answer=raw)).security_answer == normalized
+
+
+def test_security_answer_treats_composed_and_decomposed_hangul_alike() -> None:
+    decomposed = unicodedata.normalize("NFD", "서울")
+    assert decomposed != "서울"
+    assert SignupRequest(**_signup(security_answer=decomposed)).security_answer == "서울"
+
+
+@pytest.mark.parametrize("answer", ["", "  \t ", "a" * 73, "가" * 25])
+def test_security_answer_must_not_be_blank_or_too_long(answer: str) -> None:
+    with pytest.raises(ValidationError):
+        SignupRequest(**_signup(security_answer=answer))
+
+
+def test_security_answer_length_is_measured_after_removing_spaces() -> None:
+    assert SignupRequest(**_signup(security_answer=" ".join("가" * 24))).security_answer == "가" * 24
+
+
+def test_security_question_must_be_one_of_the_three() -> None:
+    for question in ("birth_city", "first_pet", "favorite_food"):
+        assert SignupRequest(**_signup(security_question=question)).security_question == question
+    with pytest.raises(ValidationError):
+        SignupRequest(**_signup(security_question="mother_name"))

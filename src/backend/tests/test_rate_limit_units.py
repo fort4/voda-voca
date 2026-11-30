@@ -2,7 +2,7 @@
 # 파일 위치: src/backend/tests/test_rate_limit_units.py
 
 import pytest
-from backend.core.rate_limit import LoginRateLimiter
+from backend.core.rate_limit import PASSWORD_RECOVERY_WINDOW_SECONDS, LoginRateLimiter, password_recovery_rate_limiter
 
 
 pytestmark = pytest.mark.no_db  # MySQL 없이 통과해야 한다 (test_no_db_guard.py)
@@ -126,3 +126,35 @@ def test_failure_after_full_expiry_starts_a_fresh_count() -> None:
     clock.now += 61
     limiter.record_failure(["k"])
     assert limiter.retry_after(["k"]) is None
+
+
+def test_forgive_removes_only_the_latest_record() -> None:
+    clock = FakeClock()
+    limiter = LoginRateLimiter(max_failures=3, clock=clock)
+    for _ in range(3):
+        limiter.record_failure(["ip:a"])
+
+    limiter.forgive("ip:a")
+
+    assert limiter.retry_after(["ip:a"]) is None
+    limiter.record_failure(["ip:a"])
+    assert limiter.retry_after(["ip:a"]) is not None
+
+
+def test_forgive_on_unknown_key_is_a_no_op() -> None:
+    limiter = LoginRateLimiter()
+
+    limiter.forgive("ip:none")
+
+    assert limiter.retry_after(["ip:none"]) is None
+
+
+def test_password_recovery_limit_is_five_failures_in_15_minutes() -> None:
+    clock = FakeClock()
+    limiter = LoginRateLimiter(window_seconds=PASSWORD_RECOVERY_WINDOW_SECONDS, clock=clock)
+    assert PASSWORD_RECOVERY_WINDOW_SECONDS == 900
+    for _ in range(5):
+        limiter.record_failure(["acct:x"])
+
+    assert limiter.retry_after(["acct:x"]) == 900
+    assert password_recovery_rate_limiter.window_seconds == 900

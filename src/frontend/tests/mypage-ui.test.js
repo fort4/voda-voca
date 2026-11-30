@@ -30,10 +30,10 @@ test("마이페이지: 회원 탈퇴 카드를 보이고, 두 단계 확인 흐�
   assert.match(app, /nicknameConfirmationMatches\(/);
 });
 
-test("마이페이지: 현재·새·확인 세 칸이 보기 토글을 쓰고 autocomplete 가 맞다", () => {
+test("마이페이지: 비밀번호 칸(변경 3, 질문 저장 1)이 보기 토글을 쓰고 autocomplete 가 맞다", () => {
   const src = read("js/views/mypage-view.js");
-  assert.equal((src.match(/passwordField\(/g) ?? []).length, 3);
-  assert.match(src, /autocomplete:\s*"current-password"/);
+  assert.equal((src.match(/passwordField\(/g) ?? []).length, 4);
+  assert.equal((src.match(/autocomplete:\s*"current-password"/g) ?? []).length, 2);
   assert.equal((src.match(/autocomplete:\s*"new-password"/g) ?? []).length, 2);
 });
 

@@ -69,7 +69,13 @@ test("결과 문구와 색조", () => {
 
 // --- 가입 제출 가능 판정 ---
 
-const GOOD = { nickname: "학습자", password: "longenough1", confirm: "longenough1" };
+const GOOD = {
+  nickname: "학습자",
+  password: "longenough1",
+  confirm: "longenough1",
+  question: "birth_city",
+  answer: "서울",
+};
 const CONFIRMED = finishCheck(startCheck(GOOD.nickname), GOOD.nickname, true);
 
 test("값이 올바르고 닉네임 확인을 마쳤으며 비밀번호가 같으면 제출할 수 있다", () => {
@@ -99,4 +105,9 @@ test("형식이 틀린 값이나 비밀번호 불일치는 확인 여부보다 �
     ok: false,
     reason: "비밀번호가 일치하지 않습니다.",
   });
+});
+
+test("비밀번호 찾기 질문을 고르고 답을 적어야 제출할 수 있다 (REQ-175)", () => {
+  assert.match(canSubmitSignup({ ...GOOD, question: null }, { nicknameState: CONFIRMED }).reason, /질문을 골라/);
+  assert.match(canSubmitSignup({ ...GOOD, answer: "  " }, { nicknameState: CONFIRMED }).reason, /답을 입력/);
 });

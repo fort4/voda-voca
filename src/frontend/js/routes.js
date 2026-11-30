@@ -4,7 +4,7 @@
  */
 
 /** 라우트 표를 만들 때 반드시 필요한 화면 이름. */
-const REQUIRED_VIEWS = ["login", "signup", "home", "explore", "session", "review", "stats", "ranking", "mypage"];
+const REQUIRED_VIEWS = ["login", "signup", "reset", "home", "explore", "session", "review", "stats", "ranking", "mypage"];
 
 /**
  * 개인 단어장·단어 편집·CSV 등록은 별도 라우트 없이 탐색 화면과 단어 시트에서 한다.
@@ -20,6 +20,7 @@ export function buildRoutes(views) {
     { pattern: "/", access: "user", view: views.home },
     { pattern: "/login", access: "guest", view: views.login },
     { pattern: "/signup", access: "guest", view: views.signup },
+    { pattern: "/reset-password", access: "guest", view: views.reset },
     { pattern: "/explore", access: "user", view: views.explore },
     { pattern: "/study/session", access: "user", view: views.session },
     { pattern: "/review", access: "user", view: views.review },

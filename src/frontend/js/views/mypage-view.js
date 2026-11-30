@@ -1,5 +1,5 @@
 /*
- * 2026-11-26 - voda-voca - 마이페이지 화면: 계정 정보, 순위 공개 설정, 비밀번호 변경, 회원 탈퇴 (계정 메뉴에서 연다, REQ-122, REQ-164, REQ-173)
+ * 2026-11-26 - voda-voca - 마이페이지 화면: 계정 정보, 순위 공개 설정, 비밀번호 변경, 비밀번호 찾기 질문, 회원 탈퇴 (계정 메뉴에서 연다, REQ-122, REQ-164, REQ-173, REQ-175)
  * 파일 위치: src/frontend/js/views/mypage-view.js
  */
 
@@ -8,10 +8,12 @@ import { button, h } from "../core/dom.js";
 import { alertBox, passwordField } from "../core/form.js";
 import { passwordChangeErrors, passwordChangeFailure, profileView } from "../core/mypage-model.js";
 import { RANKING_VISIBILITY_NOTE, createRankingVisibility } from "../core/ranking-model.js";
-import { getUser } from "../core/state.js";
+import { registrationText, securityQuestionErrors, securityQuestionFailure } from "../core/security-question.js";
+import { getUser, setUser } from "../core/state.js";
 import { toast } from "../core/toast.js";
 import { passwordConfirmState } from "../core/validate.js";
 import { cardHeading } from "./components/card-heading.js";
+import { securityQuestionField } from "./components/security-question-field.js";
 
 const CONFIRM_TONE_CLASS = { match: "text-emerald-700", mismatch: "text-red-600", empty: "text-zinc-500" };
 
@@ -30,6 +32,7 @@ export function myPageView(root, { withdraw }) {
       profileCard(profileView(user)),
       rankingCard(),
       passwordCard(user),
+      securityQuestionCard(user),
       withdrawCard(withdraw),
     ),
   );
@@ -186,6 +189,75 @@ function passwordCard(user) {
     { class: "card tone-accent space-y-4" },
     cardHeading({ iconName: "lock", title: "비밀번호 변경" }),
     h("p", { class: "text-xs text-zinc-500" }, "바꾸면 다른 기기에서 로그인한 상태는 해제됩니다."),
+    form,
+  );
+}
+
+/**
+ * 비밀번호 찾기 질문 등록·변경 (REQ-175). 저장한 답은 다시 보여 주지 않는다.
+ * @param {{nickname: string, security_question?: string|null}} user
+ */
+function securityQuestionCard(user) {
+  const security = securityQuestionField();
+  const current = passwordField({ id: "question-current-password", label: "현재 비밀번호", autocomplete: "current-password" });
+  const status = h("p", { class: "text-sm font-semibold text-zinc-900", "aria-live": "polite" }, registrationText(user.security_question));
+  const banner = alertBox();
+  const submit = button({ type: "submit", full: true }, "질문 저장");
+
+  /** @param {Record<string, string|undefined>} messages */
+  function showErrors(messages) {
+    security.setErrors(messages);
+    current.setError(messages.current ?? null);
+    if (messages.banner) banner.show(messages.banner);
+  }
+
+  async function onSubmit(event) {
+    event.preventDefault();
+    if (submit.disabled) return;
+    banner.hide();
+    const v = { ...security.values(), current: current.input.value };
+    const errors = securityQuestionErrors(v);
+    showErrors(errors);
+    if (Object.keys(errors).length > 0) return;
+
+    submit.disabled = true;
+    try {
+      await api("/auth/me/security-question", {
+        method: "PUT",
+        body: { current_password: v.current, security_question: v.question, security_answer: v.answer },
+      });
+      setUser({ ...getUser(), security_question: v.question });
+      status.textContent = registrationText(v.question);
+      security.reset();
+      form.reset();
+      current.hide();
+      toast("비밀번호 찾기 질문을 저장했어요");
+    } catch (error) {
+      if (error.status !== 401) showErrors(securityQuestionFailure(error)); // 401 은 공통 처리(로그인 화면)로 간다
+    } finally {
+      submit.disabled = false;
+    }
+  }
+
+  current.input.addEventListener("input", () => current.setError(null));
+
+  const form = /** @type {HTMLFormElement} */ (
+    h(
+      "form",
+      { class: "space-y-4", novalidate: true, onsubmit: onSubmit },
+      h("input", { type: "text", name: "username", autocomplete: "username", value: user.nickname, class: "hidden", readonly: true, tabindex: "-1", "aria-hidden": "true" }),
+      security.wrap,
+      current.wrap,
+      banner.el,
+      submit,
+    )
+  );
+
+  return h(
+    "section",
+    { class: "card tone-accent space-y-4" },
+    cardHeading({ iconName: "key-round", title: "비밀번호 찾기 질문" }),
+    status,
     form,
   );
 }

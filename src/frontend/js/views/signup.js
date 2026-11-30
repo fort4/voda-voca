@@ -1,5 +1,5 @@
 /*
- * 2026-11-26 - voda-voca - 회원가입 화면: 닉네임 "중복 확인", 비밀번호 + 확인(일치 문구), 확인을 마쳐야 가입하기 활성화 (REQ-001, REQ-111, REQ-158)
+ * 2026-11-26 - voda-voca - 회원가입 화면: 닉네임 "중복 확인", 비밀번호 + 확인(일치 문구), 비밀번호 찾기 질문·답, 확인을 마쳐야 가입하기 활성화 (REQ-001, REQ-111, REQ-158, REQ-175)
  * 파일 위치: src/frontend/js/views/signup.js
  */
 
@@ -15,7 +15,9 @@ import {
 } from "../core/availability.js";
 import { alertBox, checkField, passwordField } from "../core/form.js";
 import { brandLogo, button, h } from "../core/dom.js";
+import { validateSecurityAnswer } from "../core/security-question.js";
 import { mapFieldErrors, passwordConfirmState, validateNickname, validatePassword } from "../core/validate.js";
+import { securityQuestionField } from "./components/security-question-field.js";
 
 const RATE_LIMITED = "확인 요청이 너무 많습니다. 잠시 후 다시 시도해 주세요.";
 const CONFIRM_TONE_CLASS = { match: "text-emerald-700", mismatch: "text-red-600", empty: "text-zinc-500" };
@@ -43,6 +45,8 @@ export function signupView(root, { navigate }) {
   confirm.wrap.insertBefore(confirmNote, confirm.wrap.lastElementChild);
   confirm.input.setAttribute("aria-describedby", `${confirm.input.getAttribute("aria-describedby")} password-confirm-status`);
 
+  const security = securityQuestionField({ onChange: () => render() });
+
   const banner = alertBox();
   const submit = button({ type: "submit", full: true, disabled: true }, "가입하기");
 
@@ -53,10 +57,14 @@ export function signupView(root, { navigate }) {
     nickname: nickname.input.value,
     password: password.input.value,
     confirm: confirm.input.value,
+    ...security.values(),
   });
 
   /** 상태 모델을 화면에 반영한다: 확인 결과 줄, 일치 문구, 확인 버튼과 가입하기 활성화. */
   function render() {
+    const { answer } = security.values();
+    // 빈 칸은 아직 쓰기 전이므로 알리지 않고, 너무 긴 답만 바로 알린다
+    if (answer.trim()) security.setErrors({ answer: validateSecurityAnswer(answer) ?? undefined });
     nickname.setResult(checkResultText(nicknameState));
     nickname.checkButton.disabled = nicknameState.status === "checking";
 
@@ -119,6 +127,8 @@ export function signupView(root, { navigate }) {
           nickname: v.nickname.trim(),
           password: v.password,
           password_confirm: v.confirm,
+          security_question: v.question,
+          security_answer: v.answer,
         },
         skipAuthRedirect: true,
       });
@@ -129,10 +139,11 @@ export function signupView(root, { navigate }) {
         // 확인 버튼을 누른 뒤 다른 사람이 먼저 가입한 경우. 이 칸을 "이미 사용 중"으로 되돌린다.
         nicknameState = finishCheck(startCheck(v.nickname), v.nickname, false);
       } else if (error.status === 422) {
-        const mapped = mapFieldErrors(error.fields, ["nickname", "password", "password_confirm"]);
+        const mapped = mapFieldErrors(error.fields, ["nickname", "password", "password_confirm", "security_question", "security_answer"]);
         nickname.setError(mapped.nickname ?? null);
         password.setError(mapped.password ?? null);
         confirm.setError(mapped.password_confirm ?? null);
+        security.setErrors({ question: mapped.security_question, answer: mapped.security_answer });
         banner.show(mapped._form ?? "입력값을 확인해 주세요.");
       } else {
         banner.show(error.detail);
@@ -163,6 +174,7 @@ export function signupView(root, { navigate }) {
           nickname.wrap,
           password.wrap,
           confirm.wrap,
+          security.wrap,
           banner.el,
           submit,
         ),

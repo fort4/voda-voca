@@ -19,7 +19,7 @@ export const TABS = Object.freeze([
 ]);
 
 /** 탭바를 숨기는 경로. 인증 화면과, 한 문항에만 집중해야 하는 학습 세션이다. */
-const HIDDEN_PATHS = ["/login", "/signup", "/study/session"];
+const HIDDEN_PATHS = ["/login", "/signup", "/reset-password", "/study/session"];
 
 /** @param {string} path @param {string} base @returns {boolean} base 이거나 그 하위 경로인가 */
 function isUnder(path, base) {

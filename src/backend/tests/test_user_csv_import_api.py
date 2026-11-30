@@ -13,7 +13,7 @@ from backend.db.session import get_session_factory
 from backend.main import app
 from backend.models import SystemVocabulary, SystemWord
 from backend.services.csv_import import MAX_FILE_BYTES
-from backend.tests.helpers import auth_headers, signup_and_login, unique_nickname, user_id_for_token
+from backend.tests.helpers import auth_headers, signup_and_login, signup_payload, unique_nickname, user_id_for_token
 
 CSV = "term,meaning,example,example_meaning\nladle,국자,Use a ladle.,국자를 써.\nfork,포크,,\n"
 
@@ -281,7 +281,7 @@ async def test_a_slow_upload_does_not_block_other_writes(client: httpx.AsyncClie
         async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test") as other:
             signup = await other.post(
                 "/api/auth/signup",
-                json={"nickname": unique_nickname(), "password": "pw-12345678", "password_confirm": "pw-12345678"},
+                json=signup_payload(unique_nickname(), password="pw-12345678"),
             )
         seen.append(signup.status_code)
         yield "ladle,국자\n".encode("utf-8")

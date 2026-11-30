@@ -1,9 +1,11 @@
-# 2026-11-26 - voda-voca - 인증 API 요청/응답 스키마: 닉네임·비밀번호(+확인) 가입과 로그인, 닉네임 중복 확인, 비밀번호 변경 (REQ-001, REQ-002, REQ-111, REQ-158, REQ-164)
+# 2026-11-26 - voda-voca - 인증 API 요청/응답 스키마: 닉네임·비밀번호(+확인) 가입과 로그인, 닉네임 중복 확인, 비밀번호 변경·찾기 (REQ-001, REQ-002, REQ-111, REQ-158, REQ-164, REQ-175)
 # 파일 위치: src/backend/schemas/auth.py
 
+import unicodedata
 from datetime import datetime
+from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, ValidationInfo, field_serializer, field_validator
+from pydantic import AfterValidator, BaseModel, ConfigDict, Field, ValidationInfo, field_serializer, field_validator
 
 from backend.schemas.common import to_utc_iso
 
@@ -12,6 +14,9 @@ PASSWORD_MAX_BYTES = 72
 PASSWORD_MIN_CHARS = 8
 NICKNAME_MIN_CHARS = 2
 NICKNAME_MAX_CHARS = 30
+
+# 비밀번호 찾기 질문 코드 (REQ-175): 태어난 도시, 첫 애완동물 이름, 가장 좋아하는 음식. 화면의 문구는 core/security-question.js 가 갖는다.
+SecurityQuestion = Literal["birth_city", "first_pet", "favorite_food"]
 
 
 def check_nickname_rule(value: str) -> str:
@@ -31,6 +36,23 @@ def check_password_bytes(value: str) -> str:
     return value
 
 
+def normalize_security_answer(value: str) -> str:
+    """답을 비교·저장할 형태로 바꾼다: 유니코드 조합(NFC), 모든 공백 제거, 대소문자 무시.
+
+    비었거나 bcrypt 입력 한계를 넘으면 ValueError.
+    """
+    normalized = "".join(unicodedata.normalize("NFC", value).casefold().split())
+    if not normalized:
+        raise ValueError("답을 입력해 주세요.")
+    if len(normalized.encode("utf-8")) > PASSWORD_MAX_BYTES:
+        raise ValueError(f"답은 UTF-8 기준 {PASSWORD_MAX_BYTES}바이트 이하여야 합니다.")
+    return normalized
+
+
+# 검증을 통과한 값은 정규화한 답이다.
+SecurityAnswer = Annotated[str, AfterValidator(normalize_security_answer)]
+
+
 class SignupRequest(BaseModel):
     """가입 입력. 닉네임이 로그인 식별자이며 중복될 수 없다. 이메일은 받지 않는다 (REQ-158, 사용자 결정).
 
@@ -40,6 +62,8 @@ class SignupRequest(BaseModel):
     nickname: str = Field(description="닉네임 (2~30자, 공백 제거 후 기준, 중복 불가)")
     password: str = Field(min_length=PASSWORD_MIN_CHARS)
     password_confirm: str = Field(description="비밀번호 확인. password 와 같아야 한다")
+    security_question: SecurityQuestion = Field(description="비밀번호 찾기 질문 (REQ-175)")
+    security_answer: SecurityAnswer = Field(description="질문의 답. 공백·대소문자를 무시한다")
 
     @field_validator("nickname")
     @classmethod
@@ -89,6 +113,36 @@ class PasswordChangeRequest(BaseModel):
         return value
 
 
+class PasswordResetRequest(BaseModel):
+    """비밀번호 찾기 입력 (REQ-175). 닉네임, 가입 때 고른 질문과 답이 모두 맞아야 새 비밀번호를 저장한다."""
+
+    nickname: str = Field(min_length=1, max_length=200)
+    security_question: SecurityQuestion
+    security_answer: SecurityAnswer
+    new_password: str = Field(min_length=PASSWORD_MIN_CHARS)
+    new_password_confirm: str
+
+    @field_validator("new_password")
+    @classmethod
+    def _check_new_password(cls, value: str) -> str:
+        return check_password_bytes(value)
+
+    @field_validator("new_password_confirm")
+    @classmethod
+    def _confirm_matches(cls, value: str, info: ValidationInfo) -> str:
+        if "new_password" in info.data and value != info.data["new_password"]:
+            raise ValueError("비밀번호가 일치하지 않습니다.")
+        return value
+
+
+class SecurityQuestionRequest(BaseModel):
+    """마이페이지의 비밀번호 찾기 질문 등록·변경 (REQ-175). 현재 비밀번호를 확인한다."""
+
+    current_password: str = Field(min_length=1)
+    security_question: SecurityQuestion
+    security_answer: SecurityAnswer
+
+
 class AvailabilityOut(BaseModel):
     """중복 확인 응답. true 면 지금 가입에 쓸 수 있다."""
 
@@ -96,12 +150,13 @@ class AvailabilityOut(BaseModel):
 
 
 class UserOut(BaseModel):
-    """클라이언트에 노출하는 사용자 정보. 비밀번호 해시는 포함하지 않는다."""
+    """로그인한 본인에게 돌려주는 사용자 정보. 비밀번호와 답의 해시는 포함하지 않는다."""
 
     model_config = ConfigDict(from_attributes=True)
 
     id: int
     nickname: str
+    security_question: str | None  # 등록하지 않았으면 null (REQ-175)
     created_at: datetime
 
     @field_serializer("created_at")

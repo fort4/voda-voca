@@ -20,6 +20,7 @@ import { homeView } from "./views/home-view.js";
 import { landingView } from "./views/landing-view.js";
 import { myPageView } from "./views/mypage-view.js";
 import { rankingView } from "./views/ranking-view.js";
+import { resetPasswordView } from "./views/reset-password-view.js";
 import { reviewView } from "./views/review-view.js";
 import { statsView } from "./views/stats-view.js";
 import { studySessionView } from "./views/study-session-view.js";
@@ -275,6 +276,7 @@ function onSessionExpired() {
 const routes = buildRoutes({
   login: loginView,
   signup: signupView,
+  reset: resetPasswordView,
   home: (root, ctx) => (getUser() ? homeView(root, ctx) : landingView(root, ctx)),
   explore: exploreView,
   session: studySessionView,

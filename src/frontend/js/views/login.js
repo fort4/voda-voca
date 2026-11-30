@@ -1,5 +1,5 @@
 /*
- * 2026-11-02 - voda-voca - 로그인 화면: 닉네임 + 비밀번호 단일 폼, 401 안내, 429 시 버튼 비활성화와 초 단위 카운트다운 (REQ-001, REQ-121)
+ * 2026-11-02 - voda-voca - 로그인 화면: 닉네임 + 비밀번호 단일 폼, 401 안내, 429 시 버튼 비활성화와 초 단위 카운트다운, 비밀번호 찾기 링크 (REQ-001, REQ-121, REQ-175)
  * 파일 위치: src/frontend/js/views/login.js
  */
 
@@ -102,6 +102,11 @@ export function loginView(root, { query, navigate }) {
     banner.el,
     note,
     submit,
+    h(
+      "p",
+      { class: "text-center text-sm" },
+      h("a", { href: "#/reset-password", class: "focus-ring inline-flex min-h-[44px] items-center justify-center font-semibold text-indigo-600 hover:text-indigo-700" }, "비밀번호를 잊으셨나요?"),
+    ),
   );
 
   root.append(
@@ -130,6 +135,7 @@ export function loginView(root, { query, navigate }) {
   );
 
   if (query.signup === "done") toast("가입이 완료되었습니다. 로그인해 주세요.");
+  if (query.reset === "done") toast("비밀번호를 다시 정했어요. 새 비밀번호로 로그인해 주세요.");
   nickname.input.focus();
   return () => stopCooldown();
 }
