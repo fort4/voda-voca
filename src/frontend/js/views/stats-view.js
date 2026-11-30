@@ -58,7 +58,7 @@ function card({ label, value, hint, iconName, tone, aside }) {
     "div",
     { class: `card tone-${tone}` },
     h("div", { class: "flex items-center gap-2" }, iconBadge(iconName), h("p", { class: "text-xs font-medium text-zinc-500" }, label)),
-    h("div", { class: "mt-2 flex items-center justify-between gap-2" }, h("p", { class: "text-2xl font-extrabold tracking-tight text-zinc-900" }, value), aside ?? null),
+    h("div", { class: "mt-2 flex items-center justify-between gap-2" }, h("p", { class: "text-2xl font-extrabold tabular-nums tracking-tight text-zinc-900" }, value), aside ?? null),
     hint ? h("p", { class: "text-xs text-zinc-500" }, hint) : null,
   );
 }
@@ -219,7 +219,7 @@ function renderStats(m, ctx, charts) {
       { class: "card tone-accent space-y-4" }, // 막대(학습 진행)와 같은 색
       cardHeading({ iconName: "book-open", title: "단어장별 진행률" }),
       m.vocabulariesActiveFirst.map((v) =>
-        h("div", { class: "space-y-1.5" }, h("div", { class: "flex items-center justify-between gap-2" }, h("p", { class: "min-w-0 truncate text-sm font-semibold text-zinc-800" }, v.isActive ? [h("span", { class: "mr-1.5 text-indigo-600" }, "학습 중"), v.title] : v.title), h("span", { class: "text-sm font-bold text-zinc-900" }, `${v.percent}%`)), progressBar(v.percent, `${v.title} 진행률`, "progress"), h("p", { class: "text-xs text-zinc-500" }, v.text)),
+        h("div", { class: "space-y-1.5" }, h("div", { class: "flex items-center justify-between gap-2" }, h("p", { class: "min-w-0 truncate text-sm font-semibold text-zinc-800" }, v.isActive ? [h("span", { class: "mr-1.5 inline-flex items-center rounded-full bg-indigo-50 px-2 py-0.5 text-xs font-semibold text-indigo-600" }, "학습 중"), v.title] : v.title), h("span", { class: "text-sm font-bold tabular-nums text-zinc-900" }, `${v.percent}%`)), progressBar(v.percent, `${v.title} 진행률`, "progress"), h("p", { class: "text-xs text-zinc-500" }, v.text)),
       ),
     ),
   );

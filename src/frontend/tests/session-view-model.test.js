@@ -95,7 +95,8 @@ test("choiceStates: 문항이 없거나 플래시카드면 빈 목록이다", ()
 test("feedbackTone: 정답", () => {
   const tone = feedbackTone(withFeedback(active(), {}));
   assert.equal(tone.tone, "correct");
-  assert.equal(tone.title, "🎉 정답입니다!");
+  assert.equal(tone.title, "정답입니다!");
+  assert.equal(tone.iconName, "circle-check");
   assert.equal(tone.buttonLabel, "다음 문항");
   assert.equal(tone.badge, null);
   assert.equal(tone.streakText, null);
@@ -103,7 +104,7 @@ test("feedbackTone: 정답", () => {
 
 test("feedbackTone: 오답은 확인 버튼이다", () => {
   const tone = feedbackTone(withFeedback(active(), { is_correct: false, selected_index: 0 }));
-  assert.deepEqual([tone.tone, tone.title, tone.buttonLabel], ["wrong", "😅 아쉬워요!", "확인"]);
+  assert.deepEqual([tone.tone, tone.title, tone.iconName, tone.buttonLabel], ["wrong", "아쉬워요!", "circle-alert", "확인"]);
 });
 
 test("feedbackTone: 마지막 문항이면 버튼이 결과 보기다", () => {

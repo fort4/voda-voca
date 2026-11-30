@@ -25,6 +25,7 @@ export function renderFeedbackSheet({ state, onNext }) {
     h(
       "div",
       { class: "flex flex-wrap items-center gap-2" },
+      icon(tone.iconName, "h-6 w-6 shrink-0"),
       h("h2", { class: "text-xl font-extrabold tracking-tight" }, tone.title),
       tone.badge ? h("span", { class: "sheet-pill" }, icon("sparkles", "h-3.5 w-3.5"), tone.badge) : null,
       tone.streakText ? h("span", { class: "sheet-pill" }, tone.streakText) : null,

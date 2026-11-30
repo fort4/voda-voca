@@ -139,22 +139,39 @@ function openAccountMenu(anchor) {
   document.body.append(backdrop, popover);
   anchor.setAttribute("aria-expanded", "true");
   const onKey = (event) => {
-    if (event.key === "Escape") closeAccountMenu();
+    if (event.key === "Escape") {
+      event.preventDefault();
+      closeAccountMenu(true);
+      return;
+    }
+    if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+      event.preventDefault();
+      const items = [...popover.querySelectorAll('[role="menuitem"]')];
+      if (!items.length) return;
+      const cur = items.indexOf(/** @type {HTMLElement} */ (document.activeElement));
+      const delta = event.key === "ArrowDown" ? 1 : -1;
+      const next = cur < 0 ? 0 : (cur + delta + items.length) % items.length;
+      items[next]?.focus();
+    }
   };
+  const onResize = () => closeAccountMenu();
   document.addEventListener("keydown", onKey);
-  accountMenu = { backdrop, popover, anchor, onKey };
+  window.addEventListener("resize", onResize);
+  accountMenu = { backdrop, popover, anchor, onKey, onResize };
   refreshIcons();
   popover.querySelector("button")?.focus();
 }
 
-function closeAccountMenu() {
+function closeAccountMenu(restoreFocus = false) {
   if (!accountMenu) return;
-  const { backdrop, popover, anchor, onKey } = accountMenu;
+  const { backdrop, popover, anchor, onKey, onResize } = accountMenu;
   document.removeEventListener("keydown", onKey);
+  window.removeEventListener("resize", onResize);
   backdrop.remove();
   popover.remove();
   anchor.setAttribute("aria-expanded", "false");
   accountMenu = null;
+  if (restoreFocus === true) anchor.focus();
 }
 
 /**
@@ -264,6 +281,7 @@ async function withdraw() {
 /** 401 수신 시: 사용자 상태를 지우고, 돌아올 경로를 next 로 남긴 채 로그인으로 보낸다. */
 function onSessionExpired() {
   if (!getUser()) return;
+  closeAccountMenu();
   setUser(null);
   settingsStore.reset(); // 다음 사용자가 이전 사용자의 설정을 보지 않게 한다
   renderUserbar();
@@ -355,7 +373,7 @@ async function boot() {
   renderUserbar();
   router.start();
   renderTabbar();
-  window.addEventListener("hashchange", () => { stopSpeaking(); renderUserbar(); renderTabbar(); });
+  window.addEventListener("hashchange", () => { closeAccountMenu(); stopSpeaking(); renderUserbar(); renderTabbar(); });
   // 발음 재생 불가 안내(자동재생 차단, 영어 음성 없음, 미지원)는 세션당 한 번 토스트로 알린다
   setSpeechNotifier((reason) => toast(noticeMessage(reason), "warning"));
   // 탭을 숨기거나 떠나면 발음을 멈춘다 (모바일에서 백그라운드 재생 방지)

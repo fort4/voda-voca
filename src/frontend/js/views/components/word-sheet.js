@@ -109,17 +109,33 @@ export function openWordSheet(vocabulary, { onWordsChanged = () => {} } = {}) {
     previousFocus?.focus?.();
   };
   const onKey = (event) => {
-    // 위에 입력·확인 모달이 열려 있으면 Esc 는 모달만 닫는다 (토스트는 모달이 아니다)
-    if (event.key === "Escape" && !document.querySelector(".swal2-popup:not(.swal2-toast)")) close();
+    // 위에 입력·확인 모달이 열려 있으면 Esc·Tab 은 모달이 처리한다 (토스트는 모달이 아니다)
+    if (document.querySelector(".swal2-popup:not(.swal2-toast)")) return;
+    if (event.key === "Escape") {
+      close();
+      return;
+    }
+    if (event.key === "Tab") {
+      const focusables = [...panel.querySelectorAll('button:not(:disabled), input:not(:disabled), [tabindex]:not([tabindex="-1"])')];
+      if (!focusables.length) return;
+      const first = focusables[0];
+      const last = focusables[focusables.length - 1];
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
+    }
   };
 
   const panel = h(
     "div",
-    { class: "surface w-full max-w-lg overflow-y-auto rounded-b-none sm:rounded-2xl p-4 sm:p-6", role: "dialog", "aria-modal": "true", "aria-label": `${vocabulary.title} ${wordSheetEntry(vocabulary).label}`, style: "max-height: 80dvh; padding-bottom: max(1rem, env(safe-area-inset-bottom))" },
-    h("div", { class: "mb-3 flex items-center justify-between gap-2" }, h("h2", { class: "min-w-0 truncate text-heading text-zinc-900" }, vocabulary.title), button({ variant: "ghost", "aria-label": "닫기", onClick: close }, icon("x", "h-5 w-5"))),
-    h("div", { class: "mb-3 space-y-2" }, searchInput, addButtons),
-    list,
-    footer,
+    { class: "surface rise-in flex flex-col overflow-hidden w-full max-w-lg rounded-b-none sm:rounded-2xl p-4 sm:p-6", role: "dialog", "aria-modal": "true", "aria-label": `${vocabulary.title} ${wordSheetEntry(vocabulary).label}`, style: "max-height: 80dvh; padding-bottom: max(1rem, env(safe-area-inset-bottom))" },
+    h("div", { class: "mb-3 flex shrink-0 items-center justify-between gap-2" }, h("h2", { class: "min-w-0 truncate text-heading text-zinc-900" }, vocabulary.title), button({ variant: "ghost", "aria-label": "닫기", onClick: close }, icon("x", "h-5 w-5"))),
+    h("div", { class: "mb-3 shrink-0 space-y-2" }, searchInput, addButtons),
+    h("div", { class: "min-h-0 flex-1 overflow-y-auto overscroll-contain pr-0.5" }, list, footer),
   );
   const overlay = h("div", { class: "fixed inset-0 z-50 flex items-end sm:items-center justify-center sm:p-4", style: "background: rgba(0, 0, 0, 0.45)", onclick: (event) => event.target === overlay && close() }, panel);
   document.body.append(overlay);
@@ -130,7 +146,7 @@ export function openWordSheet(vocabulary, { onWordsChanged = () => {} } = {}) {
 }
 
 /**
- * @param {{term: string, phonetic?: string|null, pos?: string|null, meaning: string, example: string|null}} word
+ * @param {{term: string, phonetic?: string|null, pos?: string|null, meaning: string, example: string|null, example_meaning?: string|null}} word
  * @param {HTMLButtonElement} bookmark 행 오른쪽의 북마크 토글
  * @param {HTMLElement[]|null} actions 수정·삭제 버튼 (없으면 null)
  */
@@ -144,6 +160,7 @@ function wordRow(word, bookmark, actions) {
       h("p", { class: "flex flex-wrap items-baseline gap-x-2" }, h("span", { class: "text-base font-semibold text-zinc-900 break-words" }, word.term), posTag(word.pos), phoneticLine(word.phonetic)),
       h("p", { class: "text-sm text-zinc-700" }, word.meaning),
       word.example ? h("p", { class: "mt-1 text-xs text-zinc-500" }, word.example) : null,
+      word.example_meaning ? h("p", { class: "mt-0.5 text-xs text-zinc-500" }, word.example_meaning) : null,
     ),
     h(
       "div",

@@ -184,6 +184,7 @@ export function studySessionView(root, ctx) {
             summary: summaryOf(state),
             onRestart: () => act({ type: ACTION.START }),
             onHome: () => act({ type: VIEW_ACTION.GO_HOME }),
+            onReviewWrong: () => ctx.navigate("/review", { tab: "wrong" }),
           }),
         );
         break;
@@ -327,7 +328,7 @@ export function studySessionView(root, ctx) {
       enteredKey = shownKey;
       motion = " card-enter";
     }
-    const scene = h("div", { class: `flip-scene${motion}`, role: "button", tabindex: "0", "aria-label": "카드 뒤집기", onclick: () => act({ type: VIEW_ACTION.FLIP }) }, card);
+    const scene = h("div", { class: `flip-scene${motion}`, "aria-label": "플래시카드", onclick: () => act({ type: VIEW_ACTION.FLIP }) }, card);
     return scene;
   }
 

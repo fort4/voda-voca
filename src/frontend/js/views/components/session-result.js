@@ -21,21 +21,22 @@ function statCell({ label, value }) {
 }
 
 /**
- * @param {{summary: object, onRestart: () => void, onHome: () => void}} opts
+ * @param {{summary: object, onRestart: () => void, onHome: () => void, onReviewWrong?: () => void}} opts
  * @returns {HTMLElement}
  */
-export function renderSessionResult({ summary, onRestart, onHome }) {
+export function renderSessionResult({ summary, onRestart, onHome, onReviewWrong }) {
   const copy = completeCopy(summary);
+  const gridClass = copy.stats.length === 4 ? "stat-grid stat-grid--4" : "stat-grid";
   return h(
     "section",
     { class: "session-card rise-in" },
     h("div", { class: "trophy-badge" }, icon("trophy", "h-7 w-7")),
-    h("h2", { class: "text-2xl font-extrabold tracking-tight" }, copy.title),
+    h("h2", { class: "text-title tracking-tight" }, copy.title),
     h("p", { class: "session-context" }, copy.subtitle),
     summary.answered
       ? h(
           "div",
-          { class: "stat-grid" },
+          { class: gridClass },
           copy.stats.map(statCell),
         )
       : null,
@@ -44,13 +45,16 @@ export function renderSessionResult({ summary, onRestart, onHome }) {
           "div",
           { class: "wrong-list tone-wrong" },
           h("p", { class: "text-sm font-semibold" }, "다시 볼 단어"),
-          summary.wrongItems.map((item) => h("div", { class: "wrong-row" }, h("strong", {}, item.term), h("span", {}, item.meaning))),
+          summary.wrongItems.map((item) => h("div", { class: "wrong-row" }, h("strong", { class: "shrink-0" }, item.term), h("span", { class: "min-w-0 text-right break-words" }, item.meaning))),
         )
       : null,
     h(
       "div",
       { class: "flex w-full flex-col gap-2 pt-2" },
       button({ variant: "primary", full: true, onClick: onRestart }, "한 번 더 하기"),
+      copy.showWrongList && onReviewWrong
+        ? button({ variant: "secondary", full: true, onClick: onReviewWrong }, icon("rotate-ccw", "h-4 w-4"), "복습함에서 오답 확인")
+        : null,
       button({ variant: "secondary", full: true, onClick: onHome }, "홈으로"),
     ),
   );

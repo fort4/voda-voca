@@ -150,14 +150,13 @@ textarea {
   font-size: 16px;
 }
 
-/* 키보드 포커스는 분명하게, 마우스 클릭에는 나타나지 않게 (접근성) */
+/* 키보드 포커스는 분명하게, 마우스 클릭에는 나타나지 않게 (접근성). 모서리는 요소 고유의 border-radius 를 따른다 */
 .focus-ring:focus-visible,
 button:focus-visible,
 a:focus-visible,
 [role="button"]:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
-  border-radius: 10px;
 }
 
 /* ---------- 표면: 카드와 패널 ---------- */
@@ -353,7 +352,8 @@ a:focus-visible,
 }
 
 /* ---------- 레이아웃: 페이지 여백과 세로 리듬 ---------- */
-.page { padding: var(--page-pt) var(--page-px) 6rem; } /* 아래 6rem 은 하단 탭바 높이 확보 */
+.page { padding: var(--page-pt) var(--page-px) calc(5.5rem + env(safe-area-inset-bottom)); } /* 아래는 하단 탭바 + safe-area 높이 확보 */
+body.no-tabbar .page { padding-bottom: 2.5rem; } /* 탭바가 숨겨진 화면(소개·로그인·학습 세션)은 불필요한 빈 여백을 줄인다 */
 .page-x { padding-inline: var(--page-px); }
 .stack > * + * { margin-top: var(--stack-gap); }
 
@@ -421,23 +421,15 @@ a:focus-visible,
   transform: translateY(-1px);
 }
 
-/* ---------- 선택지(퀴즈) 피드백 ---------- */
-@keyframes choice-pop {
-  0% { transform: scale(0.97); }
-  55% { transform: scale(1.015); }
-  100% { transform: scale(1); }
-}
-.choice-selected {
-  animation: choice-pop 260ms var(--ease-out);
-}
-
 /* ---------- 플래시카드 3D 플립 ---------- */
 .flip-scene {
   perspective: 1200px;
+  cursor: pointer;
   -webkit-tap-highlight-color: transparent;
 }
 .flip-card {
   position: relative;
+  display: grid;
   transform-style: preserve-3d;
   transition: transform 520ms var(--ease-out);
 }
@@ -460,13 +452,14 @@ a:focus-visible,
 .flip-scene.card-enter { animation: card-enter 260ms var(--ease-out); }
 .flip-scene.card-gone { opacity: 0; }
 .flip-face {
-  position: absolute;
-  inset: 0;
+  position: relative;
+  grid-area: 1 / 1;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
   gap: 12px;
+  min-height: 280px;
   padding: 28px;
   text-align: center;
   background: var(--surface);
@@ -593,6 +586,7 @@ a:focus-visible,
 /* 세그먼트: 둘 중 하나를 고르는 칸. 선택 표시는 문항 수 선택(.count-choice)과 같은 강조색 테두리 */
 .segmented { display: grid; gap: var(--space-1); padding: var(--space-1); border: 1px solid var(--border); border-radius: var(--radius-control); background: var(--surface); }
 .segment { min-height: 44px; padding: 0 var(--space-3); border-radius: 9px; color: var(--muted); font-size: var(--fs-body); font-weight: 600; }
+.segmented.grid-cols-3 .segment { padding-inline: var(--space-2); white-space: nowrap; }
 .segment:hover { background: var(--hover-bg); color: var(--text); }
 .segment[aria-pressed="true"],
 .segment[aria-selected="true"],
@@ -741,6 +735,9 @@ html.dark .flip-face.flip-back {
   background: linear-gradient(180deg, var(--surface) 0%, rgba(99, 102, 241, 0.18) 100%);
   border-color: rgba(129, 140, 248, 0.35);
 }
+html.dark .btn-danger-soft:hover:not(:disabled) {
+  filter: brightness(1.12);
+}
 
 /* 흰·회색 표면 */
 html.dark .bg-white { background-color: var(--surface); }
@@ -766,6 +763,7 @@ html.dark .bg-red-50\/70 { background-color: rgba(239, 68, 68, 0.12); }
 html.dark .bg-red-600 { background-color: #dc2626; }
 html.dark .bg-slate-100 { background-color: var(--control); }
 html.dark .file\:bg-zinc-100::file-selector-button { background-color: var(--control); }
+html.dark .file\:text-zinc-700::file-selector-button { color: #e4e4e7; }
 
 /* 본문과 보조 글자 */
 html.dark .text-zinc-950,
@@ -873,6 +871,19 @@ html.dark input[type="search"]::-webkit-search-cancel-button { filter: invert(1)
   color: var(--text);
   font-size: 16px;
 }
+.swal2-validation-message {
+  border-radius: var(--radius-control);
+  border: 1px solid var(--bad-border);
+  background: var(--bad-soft);
+  color: var(--bad-text);
+  font-size: var(--fs-caption);
+  font-weight: 600;
+}
+.swal2-success-circular-line-left,
+.swal2-success-circular-line-right,
+.swal2-success-fix {
+  background-color: transparent !important;
+}
 html.dark .swal2-popup {
   background: var(--surface);
   border: 1px solid var(--border);
@@ -881,6 +892,9 @@ html.dark .swal2-popup {
 html.dark .swal2-title,
 html.dark .swal2-html-container {
   color: #fafafa;
+}
+html.dark .swal2-styled.swal2-confirm:not(.swal2-danger) {
+  background-color: var(--btn-primary-bg) !important;
 }
 html.dark .swal2-input {
   background: var(--control);
@@ -983,7 +997,7 @@ html.dark {
 .session-meta { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; column-gap: 8px; row-gap: 4px; min-height: 22px; }
 /* 품사 태그: 보여 주기만 하는 작은 알약. 색은 토큰만 써서 다크 모드가 따라온다 */
 .pos-tag { display: inline-flex; align-items: center; padding: 1px 8px; border: 1px solid var(--border-strong); border-radius: var(--radius-pill); color: var(--muted); font-size: var(--fs-micro); font-weight: 600; line-height: var(--lh-normal); white-space: nowrap; }
-.session-hint { font-size: var(--fs-micro); font-weight: 600; letter-spacing: 0.04em; color: var(--accent); text-transform: uppercase; }
+.session-hint { padding-inline: 36px; font-size: var(--fs-micro); font-weight: 600; letter-spacing: 0.04em; color: var(--accent); text-transform: uppercase; }
 
 .choice-list { display: flex; flex-direction: column; gap: 10px; }
 /* OX: 두 버튼을 한 줄에 나란히 (엄지로 누르기 좋게 큼직하게) */
@@ -1059,6 +1073,9 @@ html.dark {
   box-sizing: border-box;
   width: 100%;
   max-width: 48rem;
+  max-height: 75dvh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
   margin: 0 auto;
   padding: 20px 20px calc(20px + env(safe-area-inset-bottom));
   border: 1px solid;
@@ -1069,8 +1086,8 @@ html.dark {
   transition: transform 200ms var(--ease-out);
 }
 .feedback-sheet.is-open { transform: translateY(0); }
-.feedback-sheet--correct { background: var(--ok-soft); border-color: var(--ok-border); color: var(--ok-text); }
-.feedback-sheet--wrong { background: var(--bad-soft); border-color: var(--bad-border); color: var(--bad-text); }
+.feedback-sheet--correct { background: linear-gradient(var(--ok-soft), var(--ok-soft)), var(--surface); border-color: var(--ok-border); color: var(--ok-text); }
+.feedback-sheet--wrong { background: linear-gradient(var(--bad-soft), var(--bad-soft)), var(--surface); border-color: var(--bad-border); color: var(--bad-text); }
 .feedback-sheet .sheet-body { color: var(--text); }
 .feedback-sheet .sheet-sub { color: var(--text-2); }
 .sheet-pill {
@@ -1086,6 +1103,7 @@ html.dark {
 }
 
 .stat-grid { display: flex; flex-wrap: wrap; gap: 8px; width: 100%; } /* 360px 에서 세 칸이 한 줄, 남는 칸은 넓게 */
+.stat-grid--4 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .stat-cell { flex: 1 1 5rem; display: flex; flex-direction: column; align-items: center; gap: 4px; background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 12px 8px; text-align: center; }
 .trophy-badge { display: grid; place-items: center; width: 56px; height: 56px; border-radius: 16px; background: var(--ok-soft); color: var(--ok); }
 .stat-value { font-size: var(--fs-heading); font-weight: 800; color: var(--text); font-variant-numeric: tabular-nums; }

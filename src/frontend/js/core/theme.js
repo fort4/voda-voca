@@ -52,7 +52,10 @@ export function createThemeManager({
   apply(current);
 
   function apply(theme) {
-    root?.classList?.toggle("dark", theme === "dark");
+    const isDark = theme === "dark";
+    root?.classList?.toggle("dark", isDark);
+    const meta = root?.ownerDocument?.querySelector?.('meta[name="theme-color"]');
+    if (meta) meta.setAttribute("content", isDark ? "#0f1115" : "#4f46e5");
   }
 
   return {

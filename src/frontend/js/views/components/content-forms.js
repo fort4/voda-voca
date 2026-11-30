@@ -114,7 +114,14 @@ export async function openWordForm({ vocabularyId, word }) {
 export async function openImportForm({ vocabularyId }) {
   const Swal = globalThis.Swal;
   if (!Swal) return null;
-  const input = /** @type {HTMLInputElement} */ (h("input", { id: "content-csv", type: "file", accept: ".csv,text/csv", class: INPUT_CLASS }));
+  const input = /** @type {HTMLInputElement} */ (
+    h("input", {
+      id: "content-csv",
+      type: "file",
+      accept: ".csv,text/csv",
+      class: `${INPUT_CLASS} file:mr-3 file:rounded-lg file:border-0 file:bg-zinc-100 file:px-3 file:py-1.5 file:text-sm file:font-semibold file:text-zinc-700`,
+    })
+  );
   const problem = h("div", { class: "hidden max-h-40 space-y-1 overflow-y-auto break-words text-sm text-red-600", role: "alert" });
   // 서버 문구에는 파일의 열 이름이 섞일 수 있어 글자 노드로만 넣는다
   const showProblem = (message, rows = []) => {

@@ -14,7 +14,9 @@ import { TABS, activeTabId, isTabbarVisible } from "../../core/nav.js";
  */
 export function renderBottomNav(container, { path, user }) {
   clear(container);
-  if (!isTabbarVisible(path, user)) {
+  const visible = isTabbarVisible(path, user);
+  globalThis.document?.body?.classList?.toggle("no-tabbar", !visible);
+  if (!visible) {
     container.hidden = true;
     return;
   }

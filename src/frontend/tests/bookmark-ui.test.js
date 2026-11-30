@@ -32,7 +32,7 @@ test("북마크 버튼 위치: 카드 오른쪽 위(.bookmark-slot), 카드가 �
   const css = read("css/app.css");
   assert.match(css, /\.bookmark-slot\s*\{[^}]*position:\s*absolute[^}]*top:[^}]*right:/s);
   assert.match(css, /\.session-card\s*\{[^}]*position:\s*relative/s);
-  assert.match(css, /\.flip-face\s*\{[^}]*position:\s*absolute/s, "플래시카드는 각 면이 버튼의 기준 위치");
+  assert.match(css, /\.flip-face\s*\{[^}]*position:\s*relative/s, "플래시카드는 각 면이 버튼의 기준 위치");
 });
 
 test("플래시카드: 북마크 버튼은 앞·뒷면 안에 각각 있어 카드와 함께 뒤집히고, 카드 밖에 따로 떠 있지 않다", () => {

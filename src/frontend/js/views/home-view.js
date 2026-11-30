@@ -107,9 +107,14 @@ function goalCard(m) {
     m.todayCount === null
       ? h("p", { class: "text-sm text-zinc-600" }, "오늘 기록을 불러오지 못했어요.")
       : [
-          h("p", { class: "text-2xl font-extrabold tracking-tight text-zinc-900" }, m.goalReached ? "오늘 목표를 채웠어요 🎉" : `${m.remaining}문항 남았어요`),
+          h(
+            "p",
+            { class: "flex items-center gap-2 text-title tracking-tight text-zinc-900" },
+            m.goalReached ? icon("circle-check", "h-6 w-6 shrink-0") : null,
+            m.goalReached ? "오늘 목표를 채웠어요" : `${m.remaining}단어 남았어요`,
+          ),
           progressRow(m.goalPercent, "오늘 목표", m.goalReached ? "ok" : "goal"),
-          h("p", { class: "text-sm text-zinc-600" }, `오늘 ${m.todayCount}개 학습 · 목표 ${m.dailyGoal}개`),
+          h("p", { class: "text-sm text-zinc-600" }, `오늘 ${m.todayCount}단어 학습 · 목표 ${m.dailyGoal}단어`),
         ];
   return h(
     "section",

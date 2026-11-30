@@ -118,7 +118,7 @@ function renderVocabularies() {
       ...LANDING_VOCABULARIES.map((v) =>
         h(
           "span",
-          { class: "word-item inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-zinc-800" },
+          { class: "inline-flex items-center gap-1.5 rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-1.5 text-xs font-semibold text-zinc-800" },
           v.title,
           h("span", { class: "text-zinc-500" }, v.words),
         ),

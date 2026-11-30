@@ -21,7 +21,7 @@ export function loginView(root, { query, navigate }) {
   const nickname = field({ id: "nickname", label: "닉네임", autocomplete: "username" });
   const password = passwordField({ id: "password", label: "비밀번호", autocomplete: "current-password" });
   const banner = alertBox();
-  const note = h("p", { class: "min-h-[1.5rem] text-sm text-zinc-500", "aria-live": "polite" });
+  const note = h("p", { class: "hidden text-sm text-zinc-500", "aria-live": "polite" });
   const submit = button({ type: "submit", full: true }, "로그인");
 
   let timer = null;
@@ -35,6 +35,7 @@ export function loginView(root, { query, navigate }) {
       return;
     }
     note.textContent = formatRetry(left);
+    note.classList.remove("hidden");
   }
 
   function startCooldown(seconds) {
@@ -50,6 +51,7 @@ export function loginView(root, { query, navigate }) {
     timer = null;
     submit.disabled = false;
     note.textContent = "";
+    note.classList.add("hidden");
   }
 
   async function onSubmit(event) {

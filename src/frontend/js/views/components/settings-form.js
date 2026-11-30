@@ -18,11 +18,11 @@ export function renderSettingsForm({ settings, onChange }) {
     ...SETTING_ROWS.map((row) =>
       h(
         "div",
-        { class: "flex items-center justify-between gap-3", role: "group", "aria-label": row.label },
+        { class: "flex flex-col items-stretch justify-between gap-2 sm:flex-row sm:items-center sm:gap-3", role: "group", "aria-label": row.label },
         h("span", { class: "text-body font-semibold text-zinc-900" }, row.label),
         h(
           "div",
-          { class: "grid flex-1 max-w-[15rem] gap-2", style: `grid-template-columns: repeat(${settings.options.length}, minmax(0, 1fr))` },
+          { class: "grid flex-1 sm:max-w-[15rem] gap-2", style: `grid-template-columns: repeat(${settings.options.length}, minmax(0, 1fr))` },
           ...settings.options.map((value) =>
             h(
               "button",

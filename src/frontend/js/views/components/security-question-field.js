@@ -66,9 +66,9 @@ export function securityQuestionField({ idPrefix = "security", onChange = () => 
   return {
     wrap,
     values: () => ({ question: select.value || null, answer: answer.input.value }),
-    setErrors: ({ question, answer: answerError }) => {
-      setQuestionError(question);
-      answer.setError(answerError ?? null);
+    setErrors: (errors = {}) => {
+      if ("question" in errors) setQuestionError(errors.question ?? null);
+      if ("answer" in errors) answer.setError(errors.answer ?? null);
     },
     reset: () => {
       select.value = "";

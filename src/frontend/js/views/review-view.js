@@ -4,11 +4,13 @@
  */
 
 import { api } from "../core/api.js";
+import { createBookmarkStore } from "../core/bookmark-store.js";
 import { appendNodes, button, clear, h, icon, refreshIcons } from "../core/dom.js";
 import { loadMode, saveMode } from "../core/home-model.js";
 import { REVIEW_PAGE_SIZES, createPagedGroup, loadPageSize, pagerModel, savePageSize, showPageSizeChoice } from "../core/paged-list.js";
 import { bookmarkRow, dueSource, initialReviewTab, reviewSources } from "../core/review-model.js";
 import { toast } from "../core/toast.js";
+import { bookmarkButton } from "./components/bookmark-button.js";
 import { cardHeading, iconBadge } from "./components/card-heading.js";
 import { mountLoader } from "./components/loader.js";
 import { renderModeToggle } from "./components/mode-toggle.js";
@@ -63,6 +65,7 @@ class ReviewPanel {
       onError: (error) => toast(error?.detail ?? "목록을 불러오지 못했어요.", "error"),
     });
     this.dueCount = pages.dueCount;
+    this.bookmarks = createBookmarkStore({ api });
     this.body = h("div", { class: "space-y-4" });
     this.element = h("div", { class: "stack pb-4" }, h("h1", { class: "text-title tracking-tight text-zinc-900" }, "복습함"), this.body);
     this.paint();
@@ -78,8 +81,9 @@ class ReviewPanel {
     clear(this.body);
     const sources = reviewSources({ bookmarkCount: this.lists.state("bookmarks").total, wrongCount: this.lists.state("wrong").total });
     const source = sources.find((s) => s.id === this.active);
+    const due = dueSource(this.dueCount);
     const { iconName, tone } = TABS.find((t) => t.id === this.active);
-    this.listElement = h("div", { class: `scroll-mt-20 space-y-2 ${tone}` });
+    this.listElement = h("div", { id: `review-panel-${this.active}`, role: "tabpanel", "aria-labelledby": `review-tab-${this.active}`, class: `scroll-mt-20 space-y-2 ${tone}` });
     this.pager = pagerModel(this.pagerState()).show ? this.createPager() : null;
     const sizeChoice = showPageSizeChoice(this.lists.state(this.active).total) ? this.createSizeChoice() : null;
     this.sizeSelect = sizeChoice?.select ?? null;
@@ -90,7 +94,7 @@ class ReviewPanel {
       renderModeToggle({ value: this.mode, onChange: (next) => this.setMode(next) }),
       this.dueCard(),
       h("div", { class: "segmented grid-cols-2", role: "tablist" }, TABS.map((tab) => this.tab(tab, sources))),
-      h("section", { class: `card ${tone} space-y-3` }, h("div", { class: "flex items-center gap-3" }, iconBadge(iconName), h("p", { class: "min-w-0 text-sm text-zinc-700" }, source.message)), button({ variant: "primary", full: true, disabled: !source.ready, onClick: () => openSession(this.ctx.navigate, this.mode, this.active) }, icon("play", "h-5 w-5"), "복습 시작")),
+      h("section", { class: `card ${tone} space-y-3` }, h("div", { class: "flex items-center gap-3" }, iconBadge(iconName), h("p", { class: "min-w-0 text-sm text-zinc-700" }, source.message)), button({ variant: due.ready ? "secondary" : "primary", full: true, disabled: !source.ready, onClick: () => openSession(this.ctx.navigate, this.mode, this.active) }, icon("play", "h-5 w-5"), "복습 시작")),
       sizeChoice?.element ?? null,
       this.listElement,
       this.pager?.element ?? null,
@@ -132,11 +136,41 @@ class ReviewPanel {
   tab(tab, sources) {
     const on = tab.id === this.active;
     const count = sources.find((s) => s.id === tab.id).count;
-    return h("button", { type: "button", role: "tab", "aria-selected": String(on), class: "segment press focus-ring", onclick: () => { this.active = tab.id; this.paint(); } }, `${tab.label} ${count ?? ""}`.trim());
+    return h(
+      "button",
+      {
+        id: `review-tab-${tab.id}`,
+        type: "button",
+        role: "tab",
+        "aria-selected": String(on),
+        "aria-controls": `review-panel-${tab.id}`,
+        class: "segment press focus-ring",
+        onclick: () => {
+          this.active = tab.id;
+          this.paint();
+          this.body.querySelector('[role="tab"][aria-selected="true"]')?.focus();
+        },
+      },
+      `${tab.label} ${count ?? ""}`.trim(),
+    );
   }
 
   row(r) {
-    return h("div", { class: "surface word-row px-4 py-3" }, h("div", { class: "flex items-baseline justify-between gap-2" }, h("p", { class: "flex min-w-0 flex-wrap items-baseline gap-x-2" }, h("span", { class: "text-base font-semibold text-zinc-900 break-words" }, r.term), posTag(r.pos), phoneticLine(r.phonetic)), h("p", { class: "shrink-0 text-xs text-zinc-500" }, r.source)), h("p", { class: "text-sm text-zinc-700" }, r.meaning));
+    if (this.active === "bookmarks") this.bookmarks.seed([{ word_id: r.wordId, bookmarked: true }]);
+    const star = this.active === "bookmarks"
+      ? bookmarkButton({ wordId: r.wordId, term: r.term, store: this.bookmarks, onError: () => toast("북마크를 바꾸지 못했어요. 잠시 후 다시 시도해 주세요.", "error") })
+      : null;
+    return h(
+      "div",
+      { class: "surface word-row flex items-center justify-between gap-2 px-4 py-3" },
+      h(
+        "div",
+        { class: "min-w-0 flex-1" },
+        h("div", { class: "flex items-baseline justify-between gap-2" }, h("p", { class: "flex min-w-0 flex-wrap items-baseline gap-x-2" }, h("span", { class: "text-base font-semibold text-zinc-900 break-words" }, r.term), posTag(r.pos), phoneticLine(r.phonetic)), h("p", { class: "shrink-0 text-xs text-zinc-500" }, r.source)),
+        h("p", { class: "text-sm text-zinc-700" }, r.meaning),
+      ),
+      star,
+    );
   }
 
   /** 이전·다음 줄. 버튼은 다시 만들지 않고 상태만 바꿔 키보드 포커스를 지킨다. */

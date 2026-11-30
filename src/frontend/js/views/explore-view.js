@@ -29,6 +29,7 @@ class ExplorePanel {
     this.ctx = ctx;
     this.filter = { category: "all", level: "all" };
     this.busyId = null;
+    this.initialPaint = true;
     this.chips = h("div", { class: "space-y-2" });
     this.cards = h("div", { class: "grid grid-cols-1 gap-3 sm:grid-cols-2" });
     const title = h("h1", { class: "text-title tracking-tight text-zinc-900" }, "단어장 탐색");
@@ -45,8 +46,18 @@ class ExplorePanel {
     );
     clear(this.cards);
     const shown = filterVocabularies(this.catalog, this.filter);
-    if (shown.length === 0) this.cards.append(h("p", { class: "card sm:col-span-2 text-center text-sm text-zinc-600" }, "조건에 맞는 단어장이 없어요."));
+    if (shown.length === 0) {
+      this.cards.append(
+        h(
+          "div",
+          { class: "card sm:col-span-2 flex flex-col items-center gap-3 text-center" },
+          h("p", { class: "text-sm text-zinc-600" }, "조건에 맞는 단어장이 없어요."),
+          button({ variant: "secondary", onClick: () => { this.filter = { category: "all", level: "all" }; this.paint(); } }, "필터 초기화"),
+        ),
+      );
+    }
     for (const vocabulary of shown) this.cards.append(this.card(vocabulary));
+    this.initialPaint = false;
     refreshIcons();
   }
 
@@ -65,7 +76,8 @@ class ExplorePanel {
     const c = vocabularyCard(vocabulary);
     const actions = cardActionVariants(c);
     const entry = wordSheetEntry(vocabulary);
-    return h(
+    const isActivating = this.busyId === vocabulary.id;
+    const el = h(
       "article",
       { class: `card vocab-card rise-in tone-accent flex flex-col justify-between gap-3${c.isActive ? " vocab-card--active" : ""}` },
       h(
@@ -89,11 +101,13 @@ class ExplorePanel {
           "div",
           { class: "vocab-actions" },
           button({ variant: actions.preview, onClick: () => openWordSheet(vocabulary, { onWordsChanged: () => this.refresh() }) }, icon(entry.icon, "h-4 w-4"), entry.label),
-          c.isActive ? button({ variant: actions.main, onClick: () => this.ctx.navigate("/") }, icon("check", "h-4 w-4"), "홈에서 학습") : button({ variant: actions.main, disabled: this.busyId !== null || !c.canStudy, onClick: () => this.activate(vocabulary) }, c.canStudy ? "이 단어장으로 학습" : "단어를 추가해 주세요"),
+          c.isActive ? button({ variant: actions.main, onClick: () => this.ctx.navigate("/") }, icon("check", "h-4 w-4"), "홈에서 학습") : button({ variant: actions.main, disabled: this.busyId !== null || !c.canStudy, onClick: () => this.activate(vocabulary) }, isActivating ? "변경 중…" : c.canStudy ? "이 단어장으로 학습" : "단어를 추가해 주세요"),
         ),
         canEditContent(vocabulary) ? this.ownerActions(vocabulary) : null,
       ),
     );
+    if (!this.initialPaint) el.classList.remove("rise-in");
+    return el;
   }
 
   /** 내 단어장에만 붙는 수정·삭제 줄. */

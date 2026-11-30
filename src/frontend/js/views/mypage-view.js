@@ -4,7 +4,7 @@
  */
 
 import { api } from "../core/api.js";
-import { button, h } from "../core/dom.js";
+import { button, h, icon } from "../core/dom.js";
 import { alertBox, passwordField } from "../core/form.js";
 import { passwordChangeErrors, passwordChangeFailure, profileView } from "../core/mypage-model.js";
 import { RANKING_VISIBILITY_NOTE, createRankingVisibility } from "../core/ranking-model.js";
@@ -88,7 +88,7 @@ function rankingCard() {
     cardHeading({ iconName: "trophy", title: "학습 순위" }),
     h("p", { class: "text-xs text-zinc-500" }, RANKING_VISIBILITY_NOTE),
     row,
-    h("a", { href: "#/stats/ranking", class: "focus-ring inline-flex min-h-[44px] items-center rounded-xl text-sm font-semibold text-indigo-600" }, "순위 보기"),
+    h("a", { href: "#/stats/ranking", class: "btn btn-secondary btn-full focus-ring" }, "순위 보기"),
   );
 }
 
@@ -185,11 +185,20 @@ function passwordCard(user) {
   );
 
   return h(
-    "section",
-    { class: "card tone-accent space-y-4" },
-    cardHeading({ iconName: "lock", title: "비밀번호 변경" }),
-    h("p", { class: "text-xs text-zinc-500" }, "바꾸면 다른 기기에서 로그인한 상태는 해제됩니다."),
-    form,
+    "details",
+    { class: "card tone-accent group" },
+    h(
+      "summary",
+      { class: "focus-ring flex min-h-[44px] cursor-pointer list-none items-center justify-between gap-2" },
+      cardHeading({ iconName: "lock", title: "비밀번호 변경" }),
+      icon("chevron-down", "h-5 w-5 text-zinc-400 transition-transform group-open:rotate-180"),
+    ),
+    h(
+      "div",
+      { class: "space-y-4 pt-3" },
+      h("p", { class: "text-xs text-zinc-500" }, "바꾸면 다른 기기에서 로그인한 상태는 해제됩니다."),
+      form,
+    ),
   );
 }
 
@@ -254,10 +263,19 @@ function securityQuestionCard(user) {
   );
 
   return h(
-    "section",
-    { class: "card tone-accent space-y-4" },
-    cardHeading({ iconName: "key-round", title: "비밀번호 찾기 질문" }),
-    status,
-    form,
+    "details",
+    { class: "card tone-accent group" },
+    h(
+      "summary",
+      { class: "focus-ring flex min-h-[44px] cursor-pointer list-none items-center justify-between gap-2" },
+      cardHeading({ iconName: "key-round", title: "비밀번호 찾기 질문" }),
+      icon("chevron-down", "h-5 w-5 text-zinc-400 transition-transform group-open:rotate-180"),
+    ),
+    h(
+      "div",
+      { class: "space-y-4 pt-3" },
+      status,
+      form,
+    ),
   );
 }

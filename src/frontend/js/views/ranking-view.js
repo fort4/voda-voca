@@ -79,7 +79,7 @@ function renderRow(row) {
           h("span", { class: "truncate text-sm font-semibold text-zinc-800" }, row.nickname),
           row.isMe ? h("span", { class: "shrink-0 text-xs font-bold text-indigo-600" }, "나") : null,
         ),
-        h("p", { class: "shrink-0 text-base font-extrabold text-zinc-900" }, row.valueText),
+        h("p", { class: "shrink-0 text-base font-extrabold tabular-nums text-zinc-900" }, row.valueText),
       ),
       h("p", { class: "text-xs text-zinc-500" }, row.otherText),
     ),

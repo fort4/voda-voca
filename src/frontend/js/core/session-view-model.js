@@ -43,9 +43,9 @@ function isLast(state) {
 }
 
 /**
- * 해설 시트의 톤, 제목, 버튼, 배지.
+ * 해설 시트의 톤, 제목, 아이콘, 버튼, 배지.
  * @param {object} state
- * @returns {{tone: "correct"|"wrong", title: string, buttonLabel: string, badge: string|null, streakText: string|null}|null}
+ * @returns {{tone: "correct"|"wrong", iconName: string, title: string, buttonLabel: string, badge: string|null, streakText: string|null}|null}
  */
 export function feedbackTone(state) {
   if (state.phase !== PHASE.FEEDBACK_SHOWING || !state.feedback) return null;
@@ -53,10 +53,11 @@ export function feedbackTone(state) {
   const correct = feedback.is_correct === true;
   const flashcard = state.mode === "flashcard";
   const title = flashcard
-    ? correct ? "👍 알고 있어요" : "🤔 한 번 더 볼게요"
-    : correct ? "🎉 정답입니다!" : "😅 아쉬워요!";
+    ? correct ? "알고 있어요" : "한 번 더 볼게요"
+    : correct ? "정답입니다!" : "아쉬워요!";
   return {
     tone: correct ? "correct" : "wrong",
+    iconName: correct ? "circle-check" : "circle-alert",
     title,
     buttonLabel: isLast(state) ? "결과 보기" : correct ? "다음 문항" : "확인",
     badge: feedback.justMemorized ? "숙련 단어가 됐어요" : null,

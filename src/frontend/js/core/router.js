@@ -93,6 +93,7 @@ export function createRouter({ routes, root, getUser, onNotFound, afterRender = 
     if (typeof cleanup === "function") cleanup();
     cleanup = null;
     root.replaceChildren();
+    globalThis.scrollTo?.(0, 0);
 
     const { path, query } = parseHash(location.hash);
     const match = matchRoute(routes, path);

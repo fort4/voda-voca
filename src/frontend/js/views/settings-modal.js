@@ -35,7 +35,14 @@ export function openSettingsModal() {
       return;
     }
     if (phase === "failed") {
-      body.append(h("p", { role: "alert", class: "text-sm text-zinc-600" }, LOAD_ERROR));
+      body.append(
+        h(
+          "div",
+          { class: "space-y-3" },
+          h("p", { role: "alert", class: "text-sm text-zinc-600" }, LOAD_ERROR),
+          h("button", { type: "button", class: "btn btn-secondary focus-ring", onclick: load }, "다시 시도"),
+        ),
+      );
       return;
     }
     body.append(
@@ -53,6 +60,21 @@ export function openSettingsModal() {
     paint();
   }
 
+  function load() {
+    phase = "loading";
+    paint();
+    settingsStore.load(user.id).then(
+      () => {
+        phase = "ready";
+        paint();
+      },
+      () => {
+        phase = "failed";
+        paint();
+      },
+    );
+  }
+
   return Swal.fire({
     title: "학습 설정",
     html: body,
@@ -60,17 +82,7 @@ export function openSettingsModal() {
     confirmButtonText: "닫기",
     didOpen: () => {
       unsubscribe = settingsStore.subscribe(() => phase === "ready" && paint());
-      paint();
-      settingsStore.load(user.id).then(
-        () => {
-          phase = "ready";
-          paint();
-        },
-        () => {
-          phase = "failed";
-          paint();
-        },
-      );
+      load();
     },
     willClose: () => unsubscribe(),
   });
